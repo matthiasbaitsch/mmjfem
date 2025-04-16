@@ -1,9 +1,33 @@
 ---
-title: Derivation of plate formulation of Batoz and Tahar
+title: Derivation of discrete Kirchhoff quadrilateral plate shape functions according to Batoz and Tahar
+execute: 
+  output: false
 format:
-    pdf: default
+    html: default
 engine: julia
 ---
+
+```{julia}
+#| include: false
+using Symbolics
+using StaticArrays
+using LinearAlgebra
+using BenchmarkTools
+using CircularArrays
+
+import GLMakie
+
+using MMJMesh
+using MMJMesh.Plots
+using MMJMesh.Meshes
+using MMJMesh.MMJBase
+using MMJMesh.Mathematics
+
+using GLMakie: Figure, Axis, Axis3, DataAspect, hidedecorations!, zlims!
+using Symbolics: variables, coeff, symbolic_to_float, fast_substitute, linear_expansion
+
+GLMakie.activate!()
+```
 
 ## What we do here
 
@@ -60,41 +84,18 @@ The discrete Kirchhoff quadrilateral formulation according to Batoz and Tahar go
 
 ## Computation
 
-```{julia}
-#| include: false
-using Symbolics
-using StaticArrays
-using LinearAlgebra
-using BenchmarkTools
-using CircularArrays
-
-import GLMakie
-import CairoMakie
-
-using MMJMesh
-using MMJMesh.Plots
-using MMJMesh.Meshes
-using MMJMesh.MMJBase
-using MMJMesh.Mathematics
-
-using GLMakie: Figure, Axis, Axis3, DataAspect, hidedecorations!, zlims!
-using Symbolics: variables, coeff, symbolic_to_float, fast_substitute, linear_expansion
-```
-
 ### Variables
 
-#### Geometry
+Variables describing the element geometry are the lengths of the sides, sines and cosines of side angles and transformation matrices.
 
 ```{julia}
 l = variables(:l, 1:4) |> CircularVector
 c = variables(:c, 1:4)
 s = variables(:s, 1:4)
-α = variables(:α, 1:4)
-
-SN = [[ci si; si -ci] for (ci, si) = zip(c, s)]
+T = [[ci si; si -ci] for (ci, si) = zip(c, s)]
 ```
 
-#### Primary
+Nodal degrees of freedom comprise displacement and rotations around coordinate axis all collected in dof vector.
 
 ```{julia}
 w = variables(:w, 1:4) |> CircularVector
@@ -103,50 +104,25 @@ w = variables(:w, 1:4) |> CircularVector
 u = vcat([[w[i], θx[i], θy[i]] for i = 1:4]...)
 ```
 
-#### Dependent
-
-Rotations at nodes, first index is node, second is direction
+Dependent variables are the rotations of plate normal at vertices and side midpoints in both coordinate directions.
 
 ```{julia}
 b = variables(:b, 1:8, 1:2)
 ```
 
-#### Intermediate
-
-Directional derivatives of w at nodes, first index is node, second index is direction
+Intermediate variables are slopes (derivatives of displacement) and rotations of normal. First index refers to location (nodes or side midpoints), second index to direction (global or local).
 
 ```{julia}
-wn_xy = variables(:wn_xy, 1:4, 1:2);
+s_n_g = variables(:s_n_g, 1:4, 1:2)
+s_n_l = variables(:s_n_l, 1:4, 1:4, 1:2) |> CircularArray
+s_s_l = variables(:s_s_l, 1:4, 1:2)
+b_s_l = variables(:b_s_l, 1:4, 1:2)
 ```
 
-Directional derivatives of w at nodes in s and direction, indices are node, direction and side
+All variables (8x2 + 4x2 + 4x4x2 + 4x2 + 4x2 = 72 in total)
 
 ```{julia}
-wn_sn = variables(:wn_sn, 1:4, 1:2, 1:4) |> CircularArray;
-```
-
-Directional derivativess of w at side midpoints in s and n direction
-
-```{julia}
-ws_sn = variables(:ws_sn, 1:4, 1:2);
-```
-
-Rotation at side midpoints in s and n direction
-
-```{julia}
-bs_sn = variables(:bs_sn, 1:4, 1:2);
-```
-
-All intermediate variables
-
-```{julia}
-iv = [vec(wn_xy); vec(wn_sn); vec(ws_sn); vec(bs_sn)];
-```
-
-#### All together
-
-```{julia}
-vars = [vec(b); iv];
+vars = [vec(b); vec(s_n_g); vec(s_n_l); vec(s_s_l); vec(b_s_l)];
 ```
 
 ### Equations
@@ -155,105 +131,103 @@ vars = [vec(b); iv];
 eqns = [];
 ```
 
-Kirchhoff assumption in corner nodes (4)
+Kirchhoff assumption in corner nodes and side midpoints Eqns. (4) and (5).
 
 ```{julia}
 for i = 1:4, j = 1:2
-    push!(eqns, b[i, j] + wn_xy[i, j] ~ 0)
+    push!(eqns, b[i, j] + s_n_g[i, j] ~ 0)
+    push!(eqns, b_s_l[i, j] + s_s_l[i, j] ~ 0)
 end
 ```
 
-Kirchhoff assumption in side mid nodes (5)
-
-```{julia}
-for i = 1:4, j = 1:2
-    push!(eqns, bs_sn[i, j] + ws_sn[i, j] ~ 0)
-end
-```
-
-Rotations at side mid nodes (local to global)
+Rotations at side mid nodes (local to global).
 
 ```{julia}
 for i = 1:4
-    cc = SN[i] * bs_sn[i, :]
+    cc = T[i] * b_s_l[i, :]
     push!(eqns, b[i+4, 1] ~ cc[1])
     push!(eqns, b[i+4, 2] ~ cc[2])
 end
 ```
 
-Relate nodal rotations and partial derivatives of $w$ (p.1659 (a))
+Nodal rotations and slopes (partial derivatives of $w$) (p.1659 (a)).
 
 ```{julia}
 for i = 1:4
-    push!(eqns, θx[i] ~ wn_xy[i, 1])
-    push!(eqns, θy[i] ~ -wn_xy[i, 2])
+    push!(eqns, θx[i] ~ s_n_g[i, 1])
+    push!(eqns, θy[i] ~ -s_n_g[i, 2])
 end
 ```
 
-Derivatives of w in direction of sides and side normals (global to local)
+Slopes at nodes (global to local).
 
 ```{julia}
 for i = 1:4, k = 1:4
-    cc = SN[k]' * wn_xy[i, :]
-    push!(eqns, wn_sn[i, 1, k] ~ cc[1])
-    push!(eqns, wn_sn[i, 2, k] ~ cc[2])
+    cc = T[k]' * s_n_g[i, :]
+    push!(eqns, s_n_l[i, k, 1] ~ cc[1])
+    push!(eqns, s_n_l[i, k, 2] ~ cc[2])
 end
 ```
 
-Derivative of w at side midpoint in direction of side (6)
+Slopes at side midpoints:
+- Hermite-interpolation of nodal displacements and rotations in side direction, Eq. (6)
+- Linear interpolation in normal direction, Eq. (7).
 
 ```{julia}
 for i = 1:4
-    ws = [w[i], wn_sn[i, 1, i], w[i+1], wn_sn[i+1, 1, i]] ⋅ nodalbasis(:hermite, 0 .. l[i])
-    push!(eqns, ws_sn[i, 1] ~ simplify(ws'(l[i] / 2)))
+    coeffs = [w[i], s_n_l[i, i, 1], w[i+1], s_n_l[i+1, i, 1]]
+    ws = coeffs ⋅ nodalbasis(:hermite, 0 .. l[i])
+
+    push!(eqns, s_s_l[i, 1] ~ simplify(ws'(l[i] / 2)))
+    push!(eqns, s_s_l[i, 2] ~ 1 / 2 * (s_n_l[i, i, 2] + s_n_l[i+1, i, 2]))
 end
 ```
 
-Rotation in normal direction varies linearly along side (7)
+### Shape functions
 
-```{julia}
-for i = 1:4
-    push!(eqns, ws_sn[i, 2] ~ 1 / 2 * (wn_sn[i, 2, i] + wn_sn[i+1, 2, i]))
-end
-```
-
-#### Solve for unknowns and select only values for b
+Solve for unknowns and extract matrices which relate nodal degrees of freedom and rotations of normals at nodes and side midpoints.
 
 ```{julia}
 A, b = linear_expansion(eqns, vars)
 sol = A \ b
-U1, _ = linear_expansion(sol[1:8], u);
-U2, _ = linear_expansion(sol[9:16], u);
+Ux, _ = linear_expansion(sol[1:8], u)
+Uy, _ = linear_expansion(sol[9:16], u)
 ```
 
-#### Symbolic H functions
+Symbolic functions
 
 ```{julia}
 N = nodalbasis(:serendipity, QHat, k=2);
-Hxs = U1' * N;
-Hys = U2' * N;
+Hxs = Ux' * N;
+Hys = Uy' * N;
 ```
 
-#### Generate code
+Generate code
 
 ```{julia}
+pathto(f) = joinpath(@__DIR__, "../..", f)
+
 function write_code(p, component)
     _, fh = build_function(
-        coefficients(p), l[1], l[2], l[3], l[4], s[1], s[2], s[3], s[4], c[1], c[2], c[3], c[4]
+        coefficients(p), 
+        l[1], l[2], l[3], l[4], 
+        s[1], s[2], s[3], s[4], 
+        c[1], c[2], c[3], c[4]
     )
-    write("src/generated/bth_coeff_h$component.jl", string(fh))
+    write(pathto("src/generated/bth_coeff_h$component.jl"), string(fh))
 end
+
 write_code(Hxs, "x")
 write_code(Hys, "y")
 ```
 
-#### Concrete functions
+Concrete functions
 
 ```{julia}
-bth_coeff_hx = include("../../src/generated/bth_coeff_hx.jl")
-bth_coeff_hy = include("../../src/generated/bth_coeff_hy.jl")
+bth_coeff_hx = include(pathto("src/generated/bth_coeff_hx.jl"))
+bth_coeff_hy = include(pathto("src/generated/bth_coeff_hy.jl"))
 
-function make_bth_functions(nodes)
+function make_dkq_functions(nodes)
     nodes = CircularArray(nodes)
     sides = nodes[:, 2:5] - nodes[:, 1:4]
     l = norm.(eachcol(sides))
@@ -266,23 +240,25 @@ function make_bth_functions(nodes)
     return MPolynomial(e, SMatrix{12,8}(cx), QHat), MPolynomial(e, cy, QHat)
 end
 
-Hx, Hy = make_bth_functions([0 2 2 0; 0 0 2 2]);
+Hx, Hy = make_dkq_functions([0 2 2 0; 0 0 2 2]);
 ```
 
-### Plot
+## Plot
 
 ```{julia}
-CairoMakie.activate!()
+#| output: true
 fplot3d(components(Hx), zrange=[-1, 1])
 ```
 
 ```{julia}
+#| output: true
 fplot3d(components(Hy), zrange=[-1, 1])
 ```
 
-## Basis functions on mesh for patch test
+Basis functions on mesh for patch test
 
 ```{julia}
+#| output: true
 m = Mesh(2, 2)
 addnode!(m, 0, 0)
 addnode!(m, 4, 0)
@@ -298,18 +274,18 @@ addelement!(m, 3, 4, 6, 5)
 addelement!(m, 4, 2, 8, 6)
 addelement!(m, 5, 6, 8, 7)
 
-CairoMakie.activate!()
 mplot(m) |> mconf()
 ```
 
-Test performance
+Evaluate performance
 
 ```{julia}
-f2 = face(m,2)
+#| output: true
+f2 = face(m, 2)
 c2 = coordinates(f2)
-Hx, Hy = make_bth_functions(c2)
+Hx, Hy = make_dkq_functions(c2)
 JHx = jacobian(Hx)
-@btime make_bth_functions(c2);
+@btime make_dkq_functions(c2);
 @btime jacobian(Hx);
 @btime JHx(0.1, 0.2);
 ```
@@ -326,7 +302,7 @@ function make_post(uhat)
         nidxs = nodeindices(face)
         ndofs = dofindices(nidxs, 3)
         ue = uhat[ndofs]
-        Hx, Hy = make_bth_functions(coordinates(face))
+        Hx, Hy = make_dkq_functions(coordinates(face))
         name == :w && return ue[1:3:end] ⋅ N4
         name == :βx && return ue ⋅ Hx
         name == :βy && return ue ⋅ Hy
@@ -342,9 +318,8 @@ end
 ```
 
 ```{julia}
-GLMakie.activate!()
-
-fig = Figure(size=(1500, 700))
+#| output: true
+fig = Figure()
 setdata!(m, :post, make_post(unitvector(17, 3 * nnodes(m))))
 doplot(1, :w)
 doplot(2, :βx)
@@ -352,9 +327,10 @@ doplot(3, :βy)
 fig
 ```
 
-#### Constant rotation
+Constant rotation
 
 ```{julia}
+#| output: true
 θx = 0.25
 θy = 0.1
 uh = zeros(3 * nnodes(m))
@@ -364,7 +340,7 @@ for n = nodes(m)
     uh[dofindices(index(n), 3)] .= θx * x - θy * y, θx, θy
 end
 
-fig = Figure(size=(1500, 700))
+fig = Figure()
 setdata!(m, :post, make_post(uh))
 doplot(1, :w)
 doplot(2, :βx)
