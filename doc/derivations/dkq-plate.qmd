@@ -214,7 +214,7 @@ function write_code(p, component)
         s[1], s[2], s[3], s[4], 
         c[1], c[2], c[3], c[4]
     )
-    write(pathto("src/generated/bth_coeff_h$component.jl"), string(fh))
+    write(pathto("src/generated/dkq_coeff_h$component.jl"), string(fh))
 end
 
 write_code(Hxs, "x")
@@ -224,8 +224,8 @@ write_code(Hys, "y")
 Concrete functions
 
 ```{julia}
-bth_coeff_hx = include(pathto("src/generated/bth_coeff_hx.jl"))
-bth_coeff_hy = include(pathto("src/generated/bth_coeff_hy.jl"))
+dkq_coeff_hx = include(pathto("src/generated/dkq_coeff_hx.jl"))
+dkq_coeff_hy = include(pathto("src/generated/dkq_coeff_hy.jl"))
 
 function make_dkq_functions(nodes)
     nodes = CircularArray(nodes)
@@ -235,8 +235,8 @@ function make_dkq_functions(nodes)
     s = sides[2, :] ./ l
     params = [l; s; c]
     e = [2 1 2 1 0 1 0 0; 1 2 0 1 2 0 1 0]
-    cx = bth_coeff_hx(zeros(12, 8), params...)
-    cy = bth_coeff_hy(zeros(12, 8), params...)
+    cx = dkq_coeff_hx(zeros(12, 8), params...)
+    cy = dkq_coeff_hy(zeros(12, 8), params...)
     return MPolynomial(e, SMatrix{12,8}(cx), QHat), MPolynomial(e, cy, QHat)
 end
 
