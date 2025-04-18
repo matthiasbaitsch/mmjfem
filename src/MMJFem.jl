@@ -1,0 +1,42 @@
+module MMJFem
+
+using SparseArrays
+using LinearAlgebra
+
+import FastGaussQuadrature
+
+using MMJMesh
+using MMJMesh.Meshes
+using MMJMesh.Geometries
+using MMJMesh.Mathematics
+
+const PlaneTriangle = Face{2,3}
+const PlaneQuadrangle = Face{2,4}
+
+function ∇N3(e::PlaneTriangle)
+    x = coordinates(e)
+    u = x[:, 2] - x[:, 1]
+    v = x[:, 3] - x[:, 2]
+    w = x[:, 1] - x[:, 3]
+    A = 0.5 * (u[1] * v[2] - u[2] * v[1])
+    return 1 / (2 * A) * [-v[2] -w[2] -u[2]; v[1] w[1] u[1]]
+end
+
+function gausslegendre(n1, n2)
+    x1, w1 = FastGaussQuadrature.gausslegendre(n1)
+    x2, w2 = FastGaussQuadrature.gausslegendre(n2)
+    return vec([[x1i, x2i] for x1i = x1, x2i = x2]), vec(w1 * w2')
+end
+
+export PlaneTriangle, PlaneQuadrangle
+export ∇N3
+export gausslegendre
+
+include("fem.jl")
+include("heat.jl")
+
+export assemble_kr, assemble_kmr, apply_dirichlet_bcs!
+
+export heat
+
+end

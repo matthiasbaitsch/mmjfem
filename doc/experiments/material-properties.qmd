@@ -1,0 +1,70 @@
+---
+title: How to treat inhomogeneous material properties
+engine: julia
+---
+
+```{julia}
+#| include: false
+include("setup.jl")
+```
+
+## Mesh
+
+```{julia}
+m = Mesh("""
+    SetFactory("OpenCASCADE");
+    Rectangle(1) = {0, 0, 0, 1, 1, 0};
+    Rectangle(2) = {0.3, 0.0, 0, 0.15, 1, 0};
+    Coherence;
+    Physical Surface("S1") = {3, 4};
+    Physical Surface("S2") = {2};
+    Physical Curve("ΓD") = {2, 4, 6, 8, 9, 10};
+    MeshSize{:} = 0.025;
+    Mesh 2;
+""")
+mplot(m) |> mconf()
+```
+
+## Helpers
+
+```{julia}
+#| output: false
+function ABTB(e)
+    A = area(e)
+    B = ∇N3(e)
+    return A * B' * B
+end
+```
+
+## Option 1: Use functions
+
+```{julia}
+heat_ke(λ) = e -> λ * ABTB(e)
+heat_re(ws) = e -> ws * area(e) / 3 * ones(3)
+
+setdata!(group(m, :S1), :ke, heat_ke(1))
+setdata!(group(m, :S2), :ke, heat_ke(20))
+setdata!(group(m, :elements), :re, heat_re(250))
+
+K, r = assemble_kr(m)
+apply_dirichlet_bcs!(K, r, nodeindices(group(m, :ΓD)));
+mplot(m, K \ r) |> mconf()
+```
+
+## Option 2: Use data
+
+```{julia}
+heat_ke(e) = data(e, :λ) * ABTB(e)
+heat_re(e) = data(e, :w) * area(e) / 3 * ones(3)
+
+setdata!(group(m, :S1), :λ, 1)
+setdata!(group(m, :S2), :λ, 20)
+setdata!(group(m, :elements), :w, 250)
+setdata!(group(m, :elements), :ke, heat_ke)
+setdata!(group(m, :elements), :re, heat_re)
+
+K, r = assemble_kr(m)
+apply_dirichlet_bcs!(K, r, nodeindices(group(m, :ΓD)))
+mplot(m, K \ r) |> mconf()
+```
+

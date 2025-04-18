@@ -1,0 +1,71 @@
+---
+title: Temperature distribution in circular plate
+engine: julia
+---
+
+```{julia}
+#| include: false
+include("setup.jl")
+```
+
+Problem parameters
+
+```{julia}
+p = (r=2.2, λ=2.19, w=1.96)
+Θ_max = p.w * p.r^2 / (4 * p.λ)
+```
+
+Helper functions
+
+```{julia}
+#| output: false
+function solve(q, s)
+
+    m = Mesh("""
+        SetFactory("OpenCASCADE");
+        Point(1) = {0, 0, 0};
+        Disk(1) = {0, 0, 0, $(p.r), $(p.r)};
+        Point{1} In Surface{1};
+        $(q ? "Recombine Surface {1};" : "") 
+        MeshSize{:} = $s;
+        Mesh 2;
+    """)
+
+    setdata!(group(m, :elements), :ke, heat.ke(p.λ))
+    setdata!(group(m, :elements), :re, heat.re(p.w))
+
+    K, r = assemble_kr(m)
+    apply_dirichlet_bcs!(K, r, group(m, :boundarynodes))
+
+    return m, K \ r
+end
+
+relative_error(ΘHat) = 100 * abs(maximum(ΘHat) - Θ_max) / Θ_max
+
+function print_error(ΘHat)
+    println("Maximum Temperature")
+    println("  Exact: ", format(Θ_max, precision=6))
+    println("     FE: ", format(maximum(ΘHat), precision=6))
+    println("  Error: ", format(relative_error(ΘHat), precision=6), "%")
+    println("   DOFs: ", length(ΘHat))
+end
+
+plot_temperature(m, ΘHat) =
+    mplot(m, ΘHat, edgesvisible=true, edgecolor=:black) |> mconf()
+```
+
+Solution on triangle mesh
+
+```{julia}
+m, ΘHat = solve(false, 0.1);
+print_error(ΘHat)
+plot_temperature(m, ΘHat)
+```
+
+Solution on quad mesh
+
+```{julia}
+m, ΘHat = solve(true, 0.1);
+print_error(ΘHat)
+plot_temperature(m, ΘHat)
+```

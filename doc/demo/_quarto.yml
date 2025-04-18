@@ -1,0 +1,16 @@
+project:
+  type: book
+  output-dir: "../../_build/doc/demo"
+
+book:
+  title: "The MMJFem Library"
+  subtitle: "Demo applications"
+  author: "Matthias Baitsch"
+  chapters: 
+    - index.qmd
+    - part: "Heat"
+      chapters:
+      - heat-circular-plate.qmd
+
+format:
+  html: default
