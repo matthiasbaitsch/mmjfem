@@ -1,3 +1,5 @@
+module heattests
+
 using Test
 
 using MMJFem
@@ -31,3 +33,5 @@ relative_error(ΘHat) = 100 * abs(maximum(ΘHat) - Θ_max) / Θ_max
 
 @test relative_error(solve(false, 0.1)) < 0.04
 @test relative_error(solve(true, 0.1)) < 0.02
+
+end

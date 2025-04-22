@@ -1,3 +1,5 @@
+module dkqtests
+
 using Test
 
 using MMJFem
@@ -29,3 +31,5 @@ apply_dirichlet_bcs!(K, r, group(m, :boundarynodes), [true, true, true])
 wHat = K \ r
 
 @test relative_error(wHat) < 0.051
+
+end
