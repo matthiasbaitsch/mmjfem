@@ -1,0 +1,72 @@
+---
+title: Bending of a circular plate
+engine: julia
+---
+
+```{julia}
+#| include: false
+include("setup.jl")
+```
+
+Problem parameters
+
+```{julia}
+p = (r=12.0, h=0.2, E=34000e6, ν=0.3, p=5.0e3)
+w_max = p.p * p.r^4 / (64 * p.E * p.h^3 / (12(1 - p.ν^2)))
+```
+
+Helper functions
+
+```{julia}
+relative_error(wHat) = 100 * abs(maximum(wHat[1:3:end]) - w_max) / w_max
+
+function print_error(wHat)
+    println("Maximum Displacement")
+    println("  Exact: ", format(w_max, precision=6))
+    println("     FE: ", format(maximum(wHat), precision=6))
+    println("  Error: ", format(relative_error(wHat), precision=6), "%")
+    println("   DOFs: ", length(wHat))
+end
+
+function plotsol(r, t, title)
+    ax = Axis3(t, title=title)
+    scene = mplot!(m, r, nodewarp=r, edgesvisible=true)
+end
+```
+
+Mesh
+
+```{julia}
+m = Mesh("""
+    SetFactory("OpenCASCADE");
+    Point(1) = {0, 0, 0};
+    Disk(1) = {0, 0, 0, $(p.r), $(p.r)};
+    Point{1} In Surface{1};
+    Recombine Surface {1};
+    MeshSize{:} = 0.25;
+    Mesh 2;
+""")
+mplot(m, edgesvisible=true) |> mconf()
+```
+
+Solve
+
+```{julia}
+setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν))
+setdata!(group(m, :elements), :re, plate.dkq.re(p.p))
+K, r = assemble_kr(m, 3)
+apply_dirichlet_bcs!(K, r, group(m, :boundarynodes), [true, true, true])
+uHat = K \ r;
+
+print_error(uHat)
+```
+
+Plots
+
+```{julia}
+f = Figure(size=(2000, 600))
+plotsol(uHat[1:3:end], f[1, 1], "Durchbiegung")
+plotsol(uHat[2:3:end], f[1, 2], "Verdrehung x")
+plotsol(uHat[3:3:end], f[1, 3], "Verdrehung y")
+f
+```

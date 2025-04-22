@@ -11,6 +11,8 @@ using MMJMesh.Plots
 using MMJMesh.Meshes
 
 using Format
-using CairoMakie: update_theme!
+
+import GLMakie
+using GLMakie: update_theme!, Figure, Axis3, scale!
 
 update_theme!(colormap=:acton)

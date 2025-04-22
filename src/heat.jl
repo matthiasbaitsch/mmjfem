@@ -8,11 +8,6 @@ using MMJMesh.Geometries
 using MMJMesh.Mathematics
 
 
-# Shape functions and gradients 
-const N4 = nodalbasis(makeelement(:lagrange, QHat, k=1))
-const ∇N4 = transpose(jacobian(N4))
-
-
 function ke(λ)
 
     function ke_func(e::PlaneQuadrangle)

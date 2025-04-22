@@ -22,6 +22,9 @@ function ∇N3(e::PlaneTriangle)
     return 1 / (2 * A) * [-v[2] -w[2] -u[2]; v[1] w[1] u[1]]
 end
 
+const N4 = nodalbasis(makeelement(:lagrange, QHat, k=1))
+const ∇N4 = transpose(jacobian(N4))
+
 function gausslegendre(n1, n2)
     x1, w1 = FastGaussQuadrature.gausslegendre(n1)
     x2, w2 = FastGaussQuadrature.gausslegendre(n2)
@@ -29,14 +32,16 @@ function gausslegendre(n1, n2)
 end
 
 export PlaneTriangle, PlaneQuadrangle
-export ∇N3
+export ∇N3, N4, ∇N4
 export gausslegendre
 
 include("fem.jl")
+export dofindex, dofindices, assemble_kr, assemble_kmr, apply_dirichlet_bcs!
+
 include("heat.jl")
-
-export assemble_kr, assemble_kmr, apply_dirichlet_bcs!
-
 export heat
+
+include("dkq.jl")
+export plate
 
 end

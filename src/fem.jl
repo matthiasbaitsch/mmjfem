@@ -1,10 +1,20 @@
-function assemble_kr(m)
-    N = nnodes(m)
+
+
+dofindex(nodeindex::Integer, fieldindex::Integer, nfields::Integer) = nfields * (nodeindex - 1) + fieldindex
+
+
+dofindices(nodeindices::IntegerVec, nfields::Integer) =
+    nfields == 1 ? nodeindices :
+    reduce(vcat, [nfields * (i - 1) .+ (1:nfields) for i = nodeindices])
+
+
+function assemble_kr(m, nfields=1)
+    N = nfields * nnodes(m)
     K = zeros(N, N)
     r = zeros(N)
 
     for e = entities(m)
-        I = nodeindices(e)
+        I = dofindices(nodeindices(e), nfields)
         hasdata(e, :ke) && (K[I, I] += data(e, :ke)(e))
         hasdata(e, :re) && (r[I] += data(e, :re)(e))
     end
@@ -12,14 +22,15 @@ function assemble_kr(m)
     return sparse(K), r
 end
 
-function assemble_kmr(m)
-    N = nnodes(m)
+
+function assemble_kmr(m, nfields=1)
+    N = nfields * nnodes(m)
     K = zeros(N, N)
     M = zeros(N, N)
     r = zeros(N)
 
     for e = entities(m)
-        I = nodeindices(e)
+        I = dofindices(nodeindices(e), nfields)
         hasdata(e, :ke) && (K[I, I] += data(e, :ke)(e))
         hasdata(e, :me_func) && (M[I, I] += data(e, :me_func)(e))
         hasdata(e, :re) && (r[I] += data(e, :re)(e))
@@ -28,9 +39,24 @@ function assemble_kmr(m)
     return sparse(K), sparse(M), r
 end
 
-function apply_dirichlet_bcs!(K, r, dofs, v=0)
-    K[dofs, :] .= 0
+
+function apply_dirichlet_bcs!(K::RealMat, r::RealVec, dofs::IntegerVec, v::Real=0)
     r[dofs] .= v
+    K[dofs, :] .= 0
     K[diagind(K)[dofs]] .= 1
-    nothing
+    return nothing
+end
+
+
+function apply_dirichlet_bcs!(
+    K::RealMat, r::RealVec, nodeindices::IntegerVec, fixed::AbstractArray{Bool}
+)
+    for node = nodeindices, dof = eachindex(fixed)
+        if fixed[dof]
+            I = dofindex(node, dof, length(fixed))
+            K[I, :] .= 0
+            K[I, I] = 1
+            r[I] = 0
+        end
+    end
 end
