@@ -9,6 +9,10 @@ engine: julia
 
 ```{julia}
 #| include: false
+using Pkg
+Pkg.activate(@__DIR__)
+Pkg.instantiate()
+
 using Symbolics
 using StaticArrays
 using LinearAlgebra

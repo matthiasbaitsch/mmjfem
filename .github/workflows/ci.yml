@@ -42,7 +42,9 @@ jobs:
         working-directory: doc/demo
         run: julia --project=. -e 'using Pkg; Pkg.develop(path="../.."); Pkg.instantiate()'
       - name: Render demo book
-        run: quarto render doc/demo
+        run: |
+          (while true; do date; free -h; sleep 20; done) &
+          quarto render doc/demo
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _build/doc/demo
