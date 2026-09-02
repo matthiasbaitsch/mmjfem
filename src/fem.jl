@@ -8,7 +8,7 @@ dofindices(nodeindices::IntegerVec, nfields::Integer) =
     reduce(vcat, [nfields * (i - 1) .+ (1:nfields) for i = nodeindices])
 
 
-function assemble_kr(m, nfields=1)
+function assemble_kr(m, nfields=1; makesparse=true)
     N = nfields * nnodes(m)
     K = zeros(N, N)
     r = zeros(N)
@@ -19,7 +19,11 @@ function assemble_kr(m, nfields=1)
         hasdata(e, :re) && (r[I] += data(e, :re)(e))
     end
 
-    return sparse(K), r
+    if makesparse
+        return sparse(K), r
+    else
+        return K, r
+    end
 end
 
 

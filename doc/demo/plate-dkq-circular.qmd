@@ -28,9 +28,9 @@ function print_error(wHat)
     println("   DOFs: ", length(wHat))
 end
 
-function plotsol(r, t, title)
-    ax = Axis3(t, title=title)
-    scene = mplot!(m, r, nodewarp=r, edgesvisible=true)
+function plotsol(result, target, title)
+    Axis3(target, title=title)
+    scene = mplot!(m, result, nodewarp=result, edgesvisible=true)
 end
 ```
 
@@ -44,6 +44,7 @@ m = Mesh("""
     Point{1} In Surface{1};
     Recombine Surface {1};
     MeshSize{:} = 0.25;
+    MeshSize{:} = 1.25;
     Mesh 2;
 """)
 mplot(m, edgesvisible=true) |> mconf()
@@ -56,17 +57,45 @@ setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν))
 setdata!(group(m, :elements), :re, plate.dkq.re(p.p))
 K, r = assemble_kr(m, 3)
 apply_dirichlet_bcs!(K, r, group(m, :boundarynodes), [true, true, true])
-uHat = K \ r;
-
-print_error(uHat)
+wHat = K \ r;
+setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))
+print_error(wHat)
 ```
 
 Plots
 
 ```{julia}
 f = Figure(size=(2000, 600))
-plotsol(uHat[1:3:end], f[1, 1], "Durchbiegung")
-plotsol(uHat[2:3:end], f[1, 2], "Verdrehung x")
-plotsol(uHat[3:3:end], f[1, 3], "Verdrehung y")
+plotsol(wHat[1:3:end], f[1, 1], "Durchbiegung")
+plotsol(wHat[2:3:end], f[1, 2], "Verdrehung x")
+plotsol(wHat[3:3:end], f[1, 3], "Verdrehung y")
+f
+```
+
+
+```{julia}
+setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))
+# mplot(m, :Mxy, faceplotnpoints=4) |> mconf()
+
+function plotsol2(result, target, title)
+    # Axis3(target, title=title)
+    Axis(target, aspect=DataAspect(), title=title)
+    scene = mplot!(
+        m, result,
+        faceplotnpoints=3,
+        faceplotmesh=0,
+        facecolor=3,
+        edgesvisible=false,
+        # faceplotzscale=-1,
+        # colorrange=(-1e4, 1e4),
+        colormap=:RdBu
+    )
+end
+
+
+f = Figure(size=(2000, 600))
+plotsol2(:Mx, f[1, 1], "Moment x")
+plotsol2(:My, f[1, 2], "Moment y")
+plotsol2(:Mxy, f[1, 3], "Moment xy")
 f
 ```

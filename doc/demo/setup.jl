@@ -13,6 +13,6 @@ using MMJMesh.Meshes
 using Format
 
 import GLMakie
-using GLMakie: update_theme!, Figure, Axis3, scale!
+using GLMakie: set_theme!, update_theme!, Figure, Axis, Axis3, scale!, scatter!, DataAspect
 
-update_theme!(colormap=:acton)
+set_theme!(colormap=:acton)
