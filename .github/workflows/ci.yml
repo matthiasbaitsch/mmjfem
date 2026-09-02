@@ -14,17 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Checkout MMJMesh (unregistered dependency)
-        uses: actions/checkout@v4
-        with:
-          repository: matthiasbaitsch/mmjmesh
-          path: mmjmesh
       - uses: julia-actions/setup-julia@v2
         with:
           version: '1'
       - uses: julia-actions/cache@v2
-      - name: Develop unregistered dependencies
-        run: julia --project=. -e 'using Pkg; Pkg.develop(path="mmjmesh")'
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
 
@@ -40,11 +33,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Checkout MMJMesh (unregistered dependency)
-        uses: actions/checkout@v4
-        with:
-          repository: matthiasbaitsch/mmjmesh
-          path: mmjmesh
       - uses: julia-actions/setup-julia@v2
         with:
           version: '1'
@@ -52,12 +40,7 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@v2
       - name: Instantiate demo environment
         working-directory: doc/demo
-        run: |
-          julia --project=. -e '
-            using Pkg
-            Pkg.develop(path="../..")
-            Pkg.develop(path="../../mmjmesh")
-            Pkg.instantiate()'
+        run: julia --project=. -e 'using Pkg; Pkg.develop(path="../.."); Pkg.instantiate()'
       - name: Render demo book
         run: quarto render doc/demo
       - uses: actions/upload-pages-artifact@v3
