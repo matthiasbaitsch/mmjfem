@@ -9,7 +9,7 @@ execute:
 #| include: false
 include("setup.jl")
 
-import GLMakie
+import WGLMakie
 import CairoMakie
 CairoMakie.activate!()
 ```
@@ -96,12 +96,12 @@ mplot(m, 1000 * wHat[1:3:end]) |> mconf(title="Verschiebung in mm")
 ```
 
 ```{julia}
-GLMakie.activate!()
+WGLMakie.activate!()
 f = Figure()
 ax = Axis3(f[1, 1], aspect=:data, title="Verschiebung in mm")
 p = mplot!(m, 1000 * wHat[1:3:end], nodewarp=-2000 * wHat[1:3:end])
-GLMakie.Colorbar(f[1, 2], p)
-GLMakie.hidedecorations!(ax)
+WGLMakie.Colorbar(f[1, 2], p)
+WGLMakie.hidedecorations!(ax)
 f
 ```
 
@@ -114,12 +114,12 @@ mplot(m, :Mx, colorrange=(-15, 15)) |> mconf()
 ```
 
 ```{julia}
-GLMakie.activate!()
+WGLMakie.activate!()
 f = Figure()
 ax = Axis3(f[1, 1], aspect=:data)
 p = mplot!(m, :Mx, faceplotzscale=0.05, colorrange=(-15, 15), edgesvisible=true)
-GLMakie.Colorbar(f[1, 2], p)
-GLMakie.hidedecorations!(ax)
+WGLMakie.Colorbar(f[1, 2], p)
+WGLMakie.hidedecorations!(ax)
 f
 ```
 

@@ -1,4 +1,4 @@
-## Hallo
+## Simple finite element computations in Julia
 
-hallo
+Demos for the MMJFem package.
 

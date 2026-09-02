@@ -12,7 +12,7 @@ using MMJMesh.Meshes
 
 using Format
 
-import GLMakie
-using GLMakie: set_theme!, update_theme!, Figure, Axis, Axis3, scale!, scatter!, DataAspect
+import WGLMakie
+using WGLMakie: set_theme!, update_theme!, Figure, Axis, Axis3, scale!, scatter!, DataAspect
 
 set_theme!(colormap=:acton)
