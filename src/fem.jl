@@ -3,9 +3,13 @@
 dofindex(nodeindex::Integer, fieldindex::Integer, nfields::Integer) = nfields * (nodeindex - 1) + fieldindex
 
 
-dofindices(nodeindices::IntegerVec, nfields::Integer) =
-    nfields == 1 ? nodeindices :
-    reduce(vcat, [nfields * (i - 1) .+ (1:nfields) for i = nodeindices])
+function dofindices(nodeindices::IntegerVec, nfields::Integer)
+    if nfields == 1 || isempty(nodeindices)
+        return nodeindices
+    else
+        return reduce(vcat, [nfields * (i - 1) .+ (1:nfields) for i = nodeindices])
+    end
+end
 
 
 function assemble_kr(m, nfields=1; makesparse=true)
