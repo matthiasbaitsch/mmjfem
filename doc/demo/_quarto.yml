@@ -19,3 +19,6 @@ book:
 
 format:
   html: default
+
+execute:
+  daemon: false

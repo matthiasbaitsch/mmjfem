@@ -1,8 +1,6 @@
 ---
 title: Nine columns plate
 engine: julia
-execute:
-  daemon: false
 ---
 
 ```{julia}
