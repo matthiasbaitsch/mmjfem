@@ -10,8 +10,7 @@ execute:
 include("setup.jl")
 
 import WGLMakie
-import CairoMakie
-CairoMakie.activate!()
+WGLMakie.activate!()
 ```
 
 Problem parameters
@@ -96,7 +95,6 @@ mplot(m, 1000 * wHat[1:3:end]) |> mconf(title="Verschiebung in mm")
 ```
 
 ```{julia}
-WGLMakie.activate!()
 f = Figure()
 ax = Axis3(f[1, 1], aspect=:data, title="Verschiebung in mm")
 p = mplot!(m, 1000 * wHat[1:3:end], nodewarp=-2000 * wHat[1:3:end])
@@ -106,15 +104,12 @@ f
 ```
 
 ```{julia}
-CairoMakie.activate!()
-
-CairoMakie.update_theme!(faceplotnpoints=1, faceplotmesh=0, facecolor=3, edgesvisible=false, colormap=:RdBu)
+update_theme!(faceplotnpoints=1, faceplotmesh=0, facecolor=3, edgesvisible=false, colormap=:RdBu)
 
 mplot(m, :Mx, colorrange=(-15, 15)) |> mconf()
 ```
 
 ```{julia}
-WGLMakie.activate!()
 f = Figure()
 ax = Axis3(f[1, 1], aspect=:data)
 p = mplot!(m, :Mx, faceplotzscale=0.05, colorrange=(-15, 15), edgesvisible=true)
