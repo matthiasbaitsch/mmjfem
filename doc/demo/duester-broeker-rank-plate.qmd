@@ -76,7 +76,7 @@ generate_mesh(h1, h2) = Mesh(
     """
 )
 
-m = generate_mesh(0.2, 0.05)
+m = generate_mesh(0.35, 0.1)
 mplot(m, edgesvisible=true) |> mconf()
 ```
 
