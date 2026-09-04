@@ -38,13 +38,15 @@ jobs:
           version: '1'
       - uses: julia-actions/cache@v2
       - uses: quarto-dev/quarto-actions/setup@v2
+      - name: Install Xvfb for headless GLMakie rendering
+        run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: Instantiate demo environment
         working-directory: doc/demo
         run: julia --project=. -e 'using Pkg; Pkg.develop(path="../.."); Pkg.instantiate()'
       - name: Render demo book
-        run: |
-          (while true; do date; free -h; sleep 20; done) &
-          quarto render doc/demo
+        run: xvfb-run -a quarto render doc/demo
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _build/doc/demo

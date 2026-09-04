@@ -12,8 +12,8 @@ using MMJMesh.Meshes
 
 using Format
 
-import CairoMakie
-using CairoMakie: set_theme!, update_theme!, Figure, Axis, Axis3, Colorbar, hidedecorations!, scale!, scatter!, DataAspect
-CairoMakie.activate!()
+import GLMakie
+using GLMakie: set_theme!, update_theme!, Figure, Axis, Axis3, Colorbar, hidedecorations!, scale!, scatter!, DataAspect
+GLMakie.activate!()
 
 set_theme!(colormap=:acton)
