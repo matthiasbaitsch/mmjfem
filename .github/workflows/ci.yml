@@ -22,7 +22,6 @@ jobs:
       - uses: julia-actions/julia-runtest@v1
 
   demo:
-    needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
