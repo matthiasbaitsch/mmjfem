@@ -8,6 +8,20 @@ engine: julia
 include("setup.jl")
 ```
 
+A circular plate of radius $r$ and thickness $h$, made of a linear elastic
+material with Young's modulus $E$ and Poisson's ratio $\nu$, is clamped
+along its outer edge and carries a uniform transverse load $p$. According to
+Kirchhoff plate theory, the maximum deflection — at the center — is
+
+$$
+w_\text{max} = \frac{p r^4}{64 D},
+\qquad
+D = \frac{E h^3}{12 \left(1 - \nu^2\right)},
+$$
+
+where $D$ is the plate's flexural rigidity. This value is used below as a
+reference for the DKQ finite element solution.
+
 Problem parameters
 
 ```{julia}
@@ -34,7 +48,7 @@ function plotsol(result, target, title)
 end
 ```
 
-Mesh
+Mesh, built from quadrilaterals:
 
 ```{julia}
 m = Mesh("""
@@ -50,7 +64,9 @@ m = Mesh("""
 mplot(m, edgesvisible=true) |> mconf()
 ```
 
-Solve
+Solve. The DKQ element has three degrees of freedom per node — deflection
+$w$ and rotations $\beta_x, \beta_y$ — hence `assemble_kr(m, 3)`. All three
+are set to zero on the boundary nodes to enforce the clamped support.
 
 ```{julia}
 setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν))
@@ -62,7 +78,7 @@ setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))
 print_error(wHat)
 ```
 
-Plots
+Deflection and rotations:
 
 ```{julia}
 f = Figure(size=(2000, 600))
@@ -72,6 +88,8 @@ plotsol(wHat[3:3:end], f[1, 3], "Verdrehung y")
 f
 ```
 
+Bending moments $M_x$, $M_y$ and twisting moment $M_{xy}$, recovered from
+the element curvatures in the post-processing step:
 
 ```{julia}
 setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))

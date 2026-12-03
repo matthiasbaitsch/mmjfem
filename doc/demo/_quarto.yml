@@ -17,6 +17,8 @@ book:
         - plate-dkq-circular-2.qmd
         - duester-broeker-rank-plate.qmd
 
+bibliography: references.bib
+
 format:
   html: default
 

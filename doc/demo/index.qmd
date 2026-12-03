@@ -1,4 +1,33 @@
 ## Simple finite element computations in Julia
 
-Demos for the MMJFem package.
+MMJFem is a compact, educational finite element package. It relies on
+[MMJMesh](https://github.com/matthiasbaitsch/MMJMesh.jl) for mesh generation
+(via [Gmsh](https://gmsh.info)) and geometry, and on
+[Makie](https://makie.org) for visualization. It provides two families of
+plane elements, both usable on meshes that mix triangles and quadrilaterals:
 
+- **`heat`** — linear (triangle) and bilinear (quadrilateral) elements for
+  stationary heat conduction, i.e. the Poisson equation, with one degree of
+  freedom (temperature) per node.
+- **`plate.dkq`** — the Discrete Kirchhoff Quadrilateral (DKQ) element for
+  thin-plate bending, with three degrees of freedom per node: the deflection
+  $w$ and the two rotations $\beta_x$, $\beta_y$. An optional Winkler-type
+  elastic foundation can be added to model distributed elastic supports.
+
+The following chapters demonstrate the package on a few example problems.
+Each one builds a mesh, assembles and solves the resulting linear system,
+and — where a closed-form solution is available — compares the finite
+element result against it.
+
+- **Heat**
+  - [Temperature distribution in a circular plate](heat-circular-plate.qmd) —
+    a heat conduction problem solved on both a triangular and a quadrilateral
+    mesh.
+- **Structural**
+  - [Bending of a circular plate](plate-dkq-circular.qmd) — a full circular
+    plate, clamped along its outer edge, under uniform load.
+  - [Bending of an annular plate](plate-dkq-circular-2.qmd) — a circular
+    plate with a hole, clamped at the inner edge and free at the outer edge.
+  - [Nine columns plate](duester-broeker-rank-plate.qmd) — a floor slab
+    carried by nine columns and a stiff core, with mesh refinement local to
+    the supports.

@@ -8,6 +8,28 @@ engine: julia
 include("setup.jl")
 ```
 
+A circular disk of radius $r$ and thermal conductivity $\lambda$ is subject
+to a uniform, spatially constant heat source $w$ (per unit area) and held at
+zero temperature on its boundary. This is the stationary heat conduction
+(Poisson) problem
+
+$$
+-\lambda \, \Delta \Theta = w \ \text{ in } \Omega,
+\qquad
+\Theta = 0 \ \text{ on } \partial\Omega,
+$$
+
+which has the closed-form solution
+$\Theta(\rho) = \dfrac{w}{4\lambda}\left(r^2 - \rho^2\right)$, with the
+maximum temperature occurring at the center,
+
+$$
+\Theta_\text{max} = \frac{w r^2}{4 \lambda}.
+$$
+
+This value is used below as a reference to check the accuracy of the finite
+element solution.
+
 Problem parameters
 
 ```{julia}
@@ -15,7 +37,11 @@ p = (r=2.2, λ=2.19, w=1.96)
 Θ_max = p.w * p.r^2 / (4 * p.λ)
 ```
 
-Helper functions
+Helper functions: `solve` meshes a disk of radius `p.r` — either with
+triangles or, if `q` is true, with quadrilaterals — assembles the
+conductivity matrix and load vector, and applies the homogeneous Dirichlet
+boundary condition; `print_error` compares the finite element maximum
+temperature to the exact value $\Theta_\text{max}$.
 
 ```{julia}
 #| output: false
@@ -54,7 +80,7 @@ plot_temperature(m, ΘHat) =
     mplot(m, ΘHat, edgesvisible=true, edgecolor=:black) |> mconf()
 ```
 
-Solution on triangle mesh
+Solution on triangle mesh, using linear (3-node) elements:
 
 ```{julia}
 m, ΘHat = solve(false, 0.1);
@@ -62,7 +88,8 @@ print_error(ΘHat)
 plot_temperature(m, ΘHat)
 ```
 
-Solution on quad mesh
+Solution on quad mesh, using bilinear (4-node) elements, which for a
+comparable mesh size are somewhat more accurate:
 
 ```{julia}
 m, ΘHat = solve(true, 0.1);

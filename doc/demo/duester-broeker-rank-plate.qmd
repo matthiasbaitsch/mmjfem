@@ -8,11 +8,36 @@ engine: julia
 include("setup.jl")
 ```
 
+This is a benchmark example from Düster, Bröker and Rank
+[-@duster_p-version_2001], originally used to test local $p$-refinement
+around point-like supports.
+
+A 12 m × 12 m floor slab of thickness $h$ carries its self-weight plus a
+uniform live load, $p = \gamma h + q$. The slab has two rectangular
+openings and is supported by:
+
+- nine columns, in an irregular layout that avoids the two openings, and
+- a stiff core wall running around the smaller opening (at $x \in [4, 8]$,
+  $y \in [4, 9]$), such as a stairwell or elevator shaft that is rigidly
+  connected to the foundation.
+
+The larger opening (at $x \in [0, 6]$, $y \in [6, 12]$) is left completely
+free, e.g. a light well or atrium.
+
+Columns are not modeled as point supports — which would produce a stress
+singularity in Kirchhoff plate theory — but as a very stiff Winkler-type
+elastic foundation spread over each column's footprint. The mesh is refined
+locally around the columns, where the moment field varies rapidly.
+
 Problem parameters
 
 ```{julia}
 p = (h=0.2, E=34000e6, ν=0.2, cw=1e10, p=5e3 + 0.2 * 2500 * 10)
 ```
+
+Mesh generation. `h1` and `h2` are the coarse (far from columns) and fine
+(near columns) target element sizes; a distance field drives the local
+refinement:
 
 ```{julia}
 generate_mesh(h1, h2) = Mesh(
@@ -74,6 +99,11 @@ m = generate_mesh(0.6, 0.2)
 mplot(m, edgesvisible=true) |> mconf()
 ```
 
+Solve. The elastic foundation stiffness `p.cw` is only assigned to the
+column group `:S`; the rest of the slab (`:P`) has plate bending stiffness
+only. All three degrees of freedom are fixed on the core wall boundary
+`ΓD`:
+
 ```{julia}
 setdata!(group(m, :S), :ke, plate.dkq.ke(p.h, p.E, p.ν, p.cw))
 setdata!(group(m, :P), :ke, plate.dkq.ke(p.h, p.E, p.ν))
@@ -83,6 +113,11 @@ apply_dirichlet_bcs!(K, r, nodeindices(group(m, :ΓD)), [true, true, true])
 wHat = K \ r;
 setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat, scaling_factor=1e-3))
 ```
+
+Deflection, in mm, shown as a filled contour and as a warped 3D surface.
+The columns are clearly visible as near-rigid points, with the largest
+deflections occurring in the panels furthest from any support and away
+from the core wall:
 
 ```{julia}
 update_theme!(featureedgecolor=:black)
@@ -97,6 +132,10 @@ Colorbar(f[1, 2], p)
 hidedecorations!(ax)
 f
 ```
+
+Bending moment $M_x$, first as a filled contour, then warped out of plane
+to show its variation more clearly. Note the pronounced peaks over the
+columns, a consequence of modeling them as stiff point-like supports:
 
 ```{julia}
 update_theme!(faceplotnpoints=1, faceplotmesh=0, facecolor=3, edgesvisible=false, colormap=:RdBu)
@@ -113,13 +152,19 @@ hidedecorations!(ax)
 f
 ```
 
+Bending moment $M_y$:
+
 ```{julia}
 mplot(m, :My, colorrange=(-100, 100)) |> mconf()
 ```
 
+Twisting moment $M_{xy}$:
+
 ```{julia}
 mplot(m, :Mxy, colorrange=(-20, 20)) |> mconf()
 ```
+
+All three moment fields side by side:
 
 ```{julia}
 function plotsol2(result, target, title)
@@ -141,3 +186,8 @@ plotsol2(:Mxy, f[1, 3], "Moment xy")
 f
 
 ```
+
+## References
+
+::: {#refs}
+:::

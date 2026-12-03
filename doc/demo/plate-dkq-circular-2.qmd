@@ -1,5 +1,5 @@
 ---
-title: Bending of a circular plate
+title: Bending of an annular plate
 engine: julia
 ---
 
@@ -7,6 +7,14 @@ engine: julia
 #| include: false
 include("setup.jl")
 ```
+
+An annular (ring-shaped) plate of thickness $h$, with outer radius $3$ and
+inner radius $1$, is free along its outer edge and clamped along its inner
+edge $\Gamma_D$. It carries a uniform transverse load $p$. Unlike the full
+circular plate of the previous chapter, this problem has no simple
+closed-form formula; the reference value `w_max` used below for the maximum
+deflection — occurring at the free outer edge — is taken from an [external
+source](http://www.tm-mathe.de/Themen/html/gewdglkreisringplattebsp.html).
 
 Problem parameters
 
@@ -34,7 +42,9 @@ function plotsol(result, target, title)
 end
 ```
 
-Mesh
+Mesh. The ring is built as the boolean difference of two disks; the inner
+circle is tagged `ΓD` and highlighted below — it is where the clamped
+boundary condition is applied.
 
 ```{julia}
 m = Mesh("""
@@ -56,7 +66,9 @@ scatter!(coordinates(m, nodeindices(group(m, :ΓD))))
 fig
 ```
 
-Solve
+Solve. As before, the DKQ element carries three degrees of freedom per node
+($w$, $\beta_x$, $\beta_y$); all three are fixed to zero on the nodes of
+$\Gamma_D$, while the outer edge is left unconstrained (free):
 
 ```{julia}
 setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν))
@@ -68,7 +80,7 @@ setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))
 print_error(wHat)
 ```
 
-Plots
+Deflection and rotations:
 
 ```{julia}
 f = Figure(size=(2000, 600))
@@ -78,6 +90,7 @@ plotsol(wHat[3:3:end], f[1, 3], "Verdrehung y")
 f
 ```
 
+Bending moments $M_x$, $M_y$ and twisting moment $M_{xy}$:
 
 ```{julia}
 setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))
