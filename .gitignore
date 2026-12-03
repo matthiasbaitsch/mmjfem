@@ -1,3 +1,6 @@
 Manifest.toml
 *_files
 _build
+
+doc/references
+doc/derivations/*.html

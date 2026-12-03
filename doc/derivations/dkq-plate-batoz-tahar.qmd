@@ -1,0 +1,54 @@
+---
+title: The discrete Kirchhoff quadrilateral (DKQ) plate element according to Batoz and Tahar
+format:
+    html: default
+engine: julia
+---
+
+## What we do here {#sec-intro}
+
+We derive the shape functions of the discrete Kirchhoff quadrilateral (DKQ) plate element following
+
+> J.-L. Batoz and M. B. Tahar: *Evaluation of a new quadrilateral thin plate bending element*. International Journal for Numerical Methods in Engineering 18 (1982), pp. 1655–1677.
+
+Equation numbers in brackets, like (4), refer to this paper.
+
+## Basic quantities {#sec-basic-quantities}
+
+The weak form of the plate problem involves the rotations $\beta_x$ and $\beta_y$ and their first derivatives (1, 2). Here, $\beta_x$ and $\beta_y$ are the rotations of the normal to the undeformed middle surface in the $x$-$z$ and $y$-$z$ planes, respectively (p. 1659). In Kirchhoff plate theory, the rotations are the negative partial derivatives of the displacement $w$
+
+$$
+    \beta_x = -w_{,x}, \qquad
+    \beta_y = -w_{,y}.
+$$
+
+All three are functions $\Omega \to \mathbb{R}$ on the plate domain $\Omega \subset \mathbb{R}^2$.
+
+## Objective {#sec-objective}
+
+The domain $\Omega$ is divided into quadrilateral elements $K^e$. For clarity, we drop the superscript $e$ and write $K$ for a single element in the following. Each element has four corner nodes $i = 1, \dots, 4$ with three degrees of freedom each (Fig. 1):
+
+- the displacement $w_i$,
+- the rotation $\theta_{xi}$ about the $x$-axis and
+- the rotation $\theta_{yi}$ about the $y$-axis.
+
+The degrees of freedom of element $K$ are collected in the vector (8)
+
+$$
+    \mathbf{u} = (w_1, \theta_{x1}, \theta_{y1}, \dots, w_4, \theta_{x4}, \theta_{y4}).
+$$
+
+We seek shape functions $H^x_i, H^y_i: \hat K \to \mathbb{R}$, $i = 1, \dots, 12$, collected in $\mathbf{H}^x = (H^x_1, \dots, H^x_{12})$ and $\mathbf{H}^y = (H^y_1, \dots, H^y_{12})$, which express the rotations in terms of the degrees of freedom (9)
+
+$$
+    \beta_x = \mathbf{H}^x \cdot \mathbf{u}, \qquad
+    \beta_y = \mathbf{H}^y \cdot \mathbf{u}.
+$$
+
+Here, $\hat K = [-1, 1]^2$ is the reference element with coordinates $(\xi, \eta)$.
+
+We think of $w$ as the unknown exact displacement and construct $\beta_x$ and $\beta_y$ as approximations to $-w_{,x}$ and $-w_{,y}$ in terms of the degrees of freedom $\mathbf{u}$.
+
+## Derivation {#sec-derivation}
+
+The approximation is exact at the corner nodes and at the side midpoints.

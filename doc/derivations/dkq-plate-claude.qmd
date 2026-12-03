@@ -1,0 +1,366 @@
+---
+title: Closed-form discrete Kirchhoff quadrilateral shape functions according to Batoz and Tahar
+format:
+    html: default
+engine: julia
+---
+
+```{julia}
+#| include: false
+using Pkg
+Pkg.activate(@__DIR__)
+Pkg.instantiate()
+
+using StaticArrays
+using LinearAlgebra
+
+import GLMakie
+
+using MMJMesh
+using MMJMesh.Plots
+using MMJMesh.Mathematics
+
+GLMakie.activate!()
+```
+
+## What we do here
+
+In [dkq-plate.qmd](dkq-plate.qmd), the relation between nodal degrees of freedom and rotations at corner nodes and side midpoints is obtained by solving a linear system of 72 equations symbolically. Here, we do the same elimination by hand. It turns out that the result is compact enough to be written down directly, which avoids generated code. The coefficients are those given by Batoz and Tahar.
+
+As before, the rotations are interpolated with the 8-node serendipity shape functions $\mathbf{N} = (N_1, \dots, N_8)$ as
+
+$$
+    \beta_d = \mathbf{b}_d \cdot \mathbf{N}, \quad \mathbf{b}_d = \mathbf{U}_d \mathbf{u}, \quad d = 1, 2
+$$
+
+and the task is to find the $8 \times 12$ matrices $\mathbf{U}_1$ and $\mathbf{U}_2$. Once they are known, the shape functions are simply $\mathbf{H}_d = \mathbf{U}_d^\top \mathbf{N}$.
+
+## Structure of the matrices
+
+### Rows and columns
+
+Row $m$ of $\mathbf{U}_d$ belongs to the point where $N_m$ equals one: rows $1, \dots, 4$ to the corner nodes and rows $5, \dots, 8$ to the side midpoints. Midpoint $k + 4$ lies on side $k$, which runs from node $k$ to node $k + 1$ (from node 4 to node 1 for $k = 4$).
+
+The columns belong to the element degrees of freedom
+
+$$
+    \mathbf{u} = (w_1, \theta_{11}, \theta_{12}, w_2, \dots, w_4, \theta_{41}, \theta_{42}).
+$$
+
+The three degrees of freedom of node $n$ are $\mathbf{u}_n = (w_n, \theta_{n1}, \theta_{n2})$ and sit in columns $3n - 2$, $3n - 1$ and $3n$.
+
+### Blocks
+
+It is convenient to treat both rotations at a point $m$ together as the vector $\boldsymbol{\beta}_m = (b_{m1}, b_{m2})$. As we will see, it depends on the degrees of freedom of one or two nodes only, and we can write
+
+$$
+    \boldsymbol{\beta}_m = \sum_n \mathbf{B}_{mn} \mathbf{u}_n
+$$
+
+with $2 \times 3$ blocks $\mathbf{B}_{mn}$. The first row of $\mathbf{B}_{mn}$ goes into row $m$ and columns $3n - 2, \dots, 3n$ of $\mathbf{U}_1$, the second row into the same place in $\mathbf{U}_2$. All other entries are zero. So we need
+
+- one block $\mathbf{B}_{nn}$ for each corner node $n$ and
+- two blocks $\mathbf{B}_{k+4, k}$ and $\mathbf{B}_{k+4, k+1}$ for each side midpoint.
+
+## Conventions
+
+The Kirchhoff assumption states that the rotations are the negative derivatives of the displacement
+
+$$
+    \boldsymbol{\beta} = -\nabla w
+    \quad \text{or} \quad
+    \beta_1 = -\partial_1 w, \; \beta_2 = -\partial_2 w.
+$$
+
+The nodal rotations are related to the slopes by
+
+$$
+    \theta_{n1} = \partial_1 w_n, \quad \theta_{n2} = -\partial_2 w_n.
+$$
+
+Note the different signs. In matrix form, $\nabla w_n = \mathbf{P} \boldsymbol{\theta}_n$ with $\mathbf{P} = \operatorname{diag}(1, -1)$ and $\boldsymbol{\theta}_n = (\theta_{n1}, \theta_{n2})$.
+
+## Corner nodes
+
+At corner node $n$, the Kirchhoff assumption gives
+
+$$
+    b_{n1} = -\partial_1 w_n = -\theta_{n1}, \quad
+    b_{n2} = -\partial_2 w_n = \theta_{n2}.
+$$
+
+The rotations do not depend on $w_n$, so
+
+$$
+    \mathbf{B}_{nn} = \begin{bmatrix} 0 & -1 & 0 \\ 0 & 0 & 1 \end{bmatrix}.
+$$
+
+## Side midpoints
+
+Consider side $k$ from node $i = k$ to node $j = k + 1$ and its midpoint $m = k + 4$. The side has length $l$ and the unit tangent $\mathbf{t} = (c, s)$ with $c = \cos\alpha$ and $s = \sin\alpha$, where $\alpha$ is the angle between the side and the $x_1$-axis. We use the unit normal $\mathbf{n} = (s, -c)$. For counterclockwise node numbering, it points outwards. To keep the notation short, we drop the side index $k$ from $l$, $c$ and $s$.
+
+We proceed in four steps.
+
+1. Express the slopes at nodes $i$ and $j$ in tangential and normal direction.
+2. Compute the tangential slope at the midpoint from a cubic interpolation of $w$ along the side.
+3. Compute the normal slope at the midpoint from a linear interpolation of the normal slopes along the side.
+4. Assemble the gradient at the midpoint from both slopes and apply the Kirchhoff assumption.
+
+### Step 1: Nodal slopes in side directions
+
+The derivative in direction of a unit vector is the dot product of the gradient with that vector. With $\nabla w_n = (\theta_{n1}, -\theta_{n2})$, we get for $n = i, j$
+
+$$
+\begin{aligned}
+    \partial_t w_n &= \mathbf{t} \cdot \nabla w_n = c \, \theta_{n1} - s \, \theta_{n2}, \\
+    \partial_n w_n &= \mathbf{n} \cdot \nabla w_n = s \, \theta_{n1} + c \, \theta_{n2}.
+\end{aligned}
+$$
+
+### Step 2: Tangential slope at the midpoint
+
+Along the side, we use the coordinate $r \in [0, 1]$ such that the point $\mathbf{x}_i + r \, l \, \mathbf{t}$ runs from node $i$ ($r = 0$) to node $j$ ($r = 1$). The displacement is interpolated with cubic Hermite polynomials
+
+$$
+    w(r) = h_1(r) \, w_i + h_2(r) \, l \, \partial_t w_i + h_3(r) \, w_j + h_4(r) \, l \, \partial_t w_j
+$$
+
+where
+
+$$
+    h_1 = 1 - 3r^2 + 2r^3, \quad
+    h_2 = r - 2r^2 + r^3, \quad
+    h_3 = 3r^2 - 2r^3, \quad
+    h_4 = -r^2 + r^3.
+$$
+
+The factor $l$ appears because the nodal values are derivatives with respect to arc length, whereas the $h_i$ are functions of $r$. For the same reason, the tangential slope is $\partial_t w = \frac{1}{l} \frac{dw}{dr}$. The derivatives of the Hermite polynomials at the midpoint $r = \frac{1}{2}$ are
+
+$$
+    h_1' = -6r + 6r^2 = -\tfrac{3}{2}, \quad
+    h_2' = 1 - 4r + 3r^2 = -\tfrac{1}{4}, \quad
+    h_3' = \tfrac{3}{2}, \quad
+    h_4' = -2r + 3r^2 = -\tfrac{1}{4},
+$$
+
+which yields
+
+$$
+    \partial_t w_m
+    = \frac{3}{2l} (w_j - w_i) - \frac{1}{4} (\partial_t w_i + \partial_t w_j).
+$$
+
+Inserting step 1 gives the tangential slope in terms of the degrees of freedom
+
+$$
+    \partial_t w_m
+    = \frac{3}{2l} (w_j - w_i)
+    - \frac{c}{4} (\theta_{i1} + \theta_{j1})
+    + \frac{s}{4} (\theta_{i2} + \theta_{j2}).
+$$
+
+### Step 3: Normal slope at the midpoint
+
+The normal slope is assumed to vary linearly along the side, so at the midpoint it is the average of the nodal values. With step 1
+
+$$
+    \partial_n w_m
+    = \frac{1}{2} (\partial_n w_i + \partial_n w_j)
+    = \frac{s}{2} (\theta_{i1} + \theta_{j1})
+    + \frac{c}{2} (\theta_{i2} + \theta_{j2}).
+$$
+
+### Step 4: Rotations at the midpoint
+
+Since $\mathbf{t}$ and $\mathbf{n}$ are orthonormal, the gradient is recovered from the two slopes as $\nabla w_m = \partial_t w_m \, \mathbf{t} + \partial_n w_m \, \mathbf{n}$. In components
+
+$$
+    \partial_1 w_m = c \, \partial_t w_m + s \, \partial_n w_m, \quad
+    \partial_2 w_m = s \, \partial_t w_m - c \, \partial_n w_m.
+$$
+
+With the Kirchhoff assumption, the rotations are
+
+$$
+    b_{m1} = -c \, \partial_t w_m - s \, \partial_n w_m, \quad
+    b_{m2} = -s \, \partial_t w_m + c \, \partial_n w_m.
+$$
+
+Now insert the results from steps 2 and 3 and collect terms. For $b_{m1}$, the coefficients are
+
+- of $w_i$: $\; -c \cdot \left(-\frac{3}{2l}\right) = \frac{3c}{2l}$, and of $w_j$: $\; -\frac{3c}{2l}$,
+- of $\theta_{i1}$ and $\theta_{j1}$: $\; -c \cdot \left(-\frac{c}{4}\right) - s \cdot \frac{s}{2} = \frac{c^2}{4} - \frac{s^2}{2}$,
+- of $\theta_{i2}$ and $\theta_{j2}$: $\; -c \cdot \frac{s}{4} - s \cdot \frac{c}{2} = -\frac{3cs}{4}$.
+
+For $b_{m2}$, the coefficients are
+
+- of $w_i$: $\; -s \cdot \left(-\frac{3}{2l}\right) = \frac{3s}{2l}$, and of $w_j$: $\; -\frac{3s}{2l}$,
+- of $\theta_{i1}$ and $\theta_{j1}$: $\; -s \cdot \left(-\frac{c}{4}\right) + c \cdot \frac{s}{2} = \frac{3cs}{4}$,
+- of $\theta_{i2}$ and $\theta_{j2}$: $\; -s \cdot \frac{s}{4} + c \cdot \frac{c}{2} = \frac{c^2}{2} - \frac{s^2}{4}$.
+
+### Result
+
+The coefficients of the nodal rotations are the same for nodes $i$ and $j$. We collect them in
+
+$$
+    \mathbf{R} = \begin{bmatrix}
+        \frac{c^2}{4} - \frac{s^2}{2} & -\frac{3cs}{4} \\
+        \frac{3cs}{4} & \frac{c^2}{2} - \frac{s^2}{4}
+    \end{bmatrix}.
+$$
+
+The coefficients of the displacements have opposite signs and form the vector $\pm\frac{3}{2l} \mathbf{t}$. Hence, the two blocks for midpoint $m = k + 4$ are
+
+$$
+    \mathbf{B}_{m i} = \left[ \; \tfrac{3}{2l} \mathbf{t} \;\; \mathbf{R} \; \right]
+    = \begin{bmatrix}
+        \frac{3c}{2l} & \frac{c^2}{4} - \frac{s^2}{2} & -\frac{3cs}{4} \\[4pt]
+        \frac{3s}{2l} & \frac{3cs}{4} & \frac{c^2}{2} - \frac{s^2}{4}
+    \end{bmatrix},
+    \qquad
+    \mathbf{B}_{m j} = \left[ \; -\tfrac{3}{2l} \mathbf{t} \;\; \mathbf{R} \; \right].
+$$
+
+### Remark: Compact form and relation to Batoz and Tahar
+
+Steps 1 to 4 can be written in matrix form with $\mathbf{T} = \begin{bmatrix} c & s \\ s & -c \end{bmatrix}$, whose rows are $\mathbf{t}$ and $\mathbf{n}$, and $\mathbf{D} = \operatorname{diag}(-\frac{1}{4}, \frac{1}{2})$. Since $\mathbf{T}$ is symmetric and orthogonal, $\mathbf{T}^{-1} = \mathbf{T}$, and
+
+$$
+    \mathbf{R} = \mathbf{C} \mathbf{P}
+    \quad \text{with} \quad
+    \mathbf{C} = -\mathbf{T} \mathbf{D} \mathbf{T}
+    = \begin{bmatrix}
+        \frac{1}{4} c^2 - \frac{1}{2} s^2 & \frac{3}{4} c s \\
+        \frac{3}{4} c s & \frac{1}{4} s^2 - \frac{1}{2} c^2
+    \end{bmatrix}.
+$$
+
+Batoz and Tahar use $x_{ij} = x_i - x_j = -l c$ and $y_{ij} = y_i - y_j = -l s$. Their coefficients $c_k$, $b_k$ and $e_k$ are the entries of $\mathbf{C}$, and $a_k$ and $d_k$ correspond to the displacement coefficients $\frac{3c}{2l}$ and $\frac{3s}{2l}$ up to the factor $\frac{3}{2}$.
+
+## Implementation
+
+The implementation follows the structure above: for each point, compute the blocks and copy their rows into $\mathbf{U}_1$ and $\mathbf{U}_2$.
+
+```{julia}
+function dkq_rotation_matrices(nodes)
+    Ux, Uy = zeros(8, 12), zeros(8, 12)
+
+    # Copy 2×3 block B for point m and node n into Ux and Uy
+    function setblock!(m, n, B)
+        Ux[m, 3n-2:3n] = B[1, :]
+        Uy[m, 3n-2:3n] = B[2, :]
+    end
+
+    for i = 1:4
+        # Corner node i
+        setblock!(i, i, [0 -1 0; 0 0 1])
+
+        # Midpoint of side from node i to node j
+        j = mod1(i + 1, 4)
+        d = nodes[:, j] - nodes[:, i]
+        l = norm(d)
+        t = d / l
+        c, s = t
+        R = [c^2/4-s^2/2 -3c*s/4; 3c*s/4 c^2/2-s^2/4]
+        setblock!(i + 4, i, [3 / 2l * t R])
+        setblock!(i + 4, j, [-3 / 2l * t R])
+    end
+
+    return Ux, Uy
+end
+
+const N = nodalbasis(:serendipity, QHat, k=2)
+
+function make_dkq_functions(nodes)
+    Ux, Uy = dkq_rotation_matrices(nodes)
+    return Ux' * N, Uy' * N
+end
+```
+
+For the square $[0, 2]^2$, the sides are parallel to the axes and most entries vanish. For side 1 we have $c = 1$, $s = 0$ and $l = 2$. Hence, row 5 of $\mathbf{U}_1$ contains $\pm\frac{3}{4}$ for $w_1, w_2$ and $\frac{1}{4}$ for $\theta_{11}, \theta_{21}$, whereas row 5 of $\mathbf{U}_2$ contains $\frac{1}{2}$ for $\theta_{12}, \theta_{22}$.
+
+```{julia}
+Ux, Uy = dkq_rotation_matrices([0 2 2 0; 0 0 2 2]);
+```
+
+```{julia}
+Ux
+```
+
+```{julia}
+Uy
+```
+
+Now a distorted element, which is used in the following.
+
+```{julia}
+nodes = [0.1 2.3 2.0 -0.2; 0.0 0.4 1.9 2.2]
+Hx, Hy = make_dkq_functions(nodes);
+```
+
+
+## Verification
+
+### Quadratic displacement fields
+
+The derivation is exact if $w$ is a quadratic polynomial: The Hermite interpolation reproduces the tangential slope and the normal slope is linear along each side. Since the serendipity shape functions reproduce linear fields on elements with straight sides, the rotations must equal $-\nabla w$ everywhere in the element. We take $w(x, y) = x^2 - 2xy + 3y^2 + x - y$ and evaluate at random points.
+
+```{julia}
+#| output: true
+w(x) = x[1]^2 - 2x[1] * x[2] + 3x[2]^2 + x[1] - x[2]
+∇w(x) = [2x[1] - 2x[2] + 1, -2x[1] + 6x[2] - 1]
+
+u = vcat([[w(x), ∇w(x)[1], -∇w(x)[2]] for x in eachcol(nodes)]...)
+
+function geometry(ξ)
+    n = [(1 - ξ[1]) * (1 - ξ[2]), (1 + ξ[1]) * (1 - ξ[2]), (1 + ξ[1]) * (1 + ξ[2]), (1 - ξ[1]) * (1 + ξ[2])] / 4
+    return nodes * n
+end
+
+maximum(
+    norm([u ⋅ Hx(ξ), u ⋅ Hy(ξ)] + ∇w(geometry(ξ)))
+    for ξ in [2rand(2) .- 1 for _ = 1:100]
+)
+```
+
+### Comparison with generated code
+
+The generated functions from [dkq-plate.qmd](dkq-plate.qmd) return the negative of the functions derived here. The reason is that `linear_expansion` returns $\mathbf{A}$ and $\mathbf{b}$ such that the equations read $\mathbf{A}\mathbf{x} + \mathbf{b} = \mathbf{0}$, whereas `sol = A \ b` solves $\mathbf{A}\mathbf{x} = \mathbf{b}$. The element stiffness matrix is not affected by the sign, the post-processed rotations and moments are.
+
+```{julia}
+#| output: true
+pathto(f) = joinpath(@__DIR__, "../..", f)
+dkq_coeff_hx = include(pathto("src/generated/dkq_coeff_hx.jl"))
+dkq_coeff_hy = include(pathto("src/generated/dkq_coeff_hy.jl"))
+
+function make_dkq_functions_generated(nodes)
+    sides = nodes[:, [2, 3, 4, 1]] - nodes
+    l = norm.(eachcol(sides))
+    c = sides[1, :] ./ l
+    s = sides[2, :] ./ l
+    params = [l; s; c]
+    e = [2 1 2 1 0 1 0 0; 1 2 0 1 2 0 1 0]
+    cx = dkq_coeff_hx(zeros(12, 8), params...)
+    cy = dkq_coeff_hy(zeros(12, 8), params...)
+    return MPolynomial(e, cx, QHat), MPolynomial(e, cy, QHat)
+end
+
+Gx, Gy = make_dkq_functions_generated(nodes)
+
+maximum(
+    norm(Hx(ξ) + Gx(ξ)) + norm(Hy(ξ) + Gy(ξ))
+    for ξ in [2rand(2) .- 1 for _ = 1:100]
+)
+```
+
+## Plot
+
+```{julia}
+#| output: true
+fplot3d(components(Hx), zrange=[-1, 1])
+```
+
+```{julia}
+#| output: true
+fplot3d(components(Hy), zrange=[-1, 1])
+```

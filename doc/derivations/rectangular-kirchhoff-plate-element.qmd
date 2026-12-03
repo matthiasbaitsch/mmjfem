@@ -1,0 +1,73 @@
+---
+title: Kirchhoff plate for rectangular elements
+engine: julia
+---
+
+
+```{julia}
+using Pkg
+Pkg.instantiate()
+
+using MMJMesh
+using MMJMesh.Mathematics
+
+using Symbolics
+using LinearAlgebra
+
+using DomainSets: ×
+```
+
+```{julia}
+@variables a, b, E, ν, h;
+```
+
+
+```{julia}
+K = (0 .. a) × (0 .. b)
+Ne = nodalbasis(makeelement(:hermite, K)) |> components
+
+# Ne = Ne .|> cleanpoly
+coefficients(Ne[1])
+```
+
+```{julia}
+f = Ne[1]
+
+coefficients(f)
+coefficients(derivative(f, [1, 0]))
+```
+
+```{julia}
+C = Num[1 ν 0; ν 1 0; 0 0 (1-ν)/2]
+B(w) = [∂xx(w), ∂yy(w), 2 * ∂xy(w)]
+ae(w, δw) = integrate(simplify((B(w) ⋅ (C * B(δw)))), K) |> simplify
+be(δw) = simplify(integrate(δw, K))
+
+ae(Ne[1], Ne[1])
+```
+
+
+```{julia}
+using Symbolics
+using LinearAlgebra: ⋅
+
+using MMJMesh
+using MMJMesh.Mathematics
+
+@variables a, b, ν
+
+K = (0 .. a) × (0 .. b)
+Ne = nodalbasis(makeelement(:hermite, K)) |> components
+C = Num[1 ν 0; ν 1 0; 0 0 (1-ν)/2]
+B(w) = [∂xx(w), ∂yy(w), 2 * ∂xy(w)]
+ae(w, δw) = integrate(simplify((B(w) ⋅ (C * B(δw)))), K) |> simplify
+
+n = length(Ne)
+for i ∈ 1:n, j ∈ 1:n
+	kij = ae(Ne[i], Ne[j]) |> expand
+	@show kij
+end
+
+
+# println(k11)
+```
