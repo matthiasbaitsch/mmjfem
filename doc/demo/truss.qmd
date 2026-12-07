@@ -1,0 +1,197 @@
+---
+title: Plane trusses
+engine: julia
+---
+
+```{julia}
+#| include: false
+include("setup.jl")
+import CairoMakie
+CairoMakie.activate!()
+```
+
+## Truss of three bars
+
+Hand calculation: $\mathbf{u}_3 = (0.027, 0.0045)$, $N = 120, 90, -150$.
+
+```{julia}
+m = Mesh([0.0 4.0 0.0; 0.0 0.0 3.0], [[1, 2], [1, 3], [3, 2]], 1)
+setdata!(node(m, 1), :constraint, (true, true))
+setdata!(node(m, 2), :constraint, (false, true))
+setdata!(m, :nodesymbol, constraintsymbol)
+mplot(m)
+```
+
+Solve
+
+```{julia}
+cs = GenericSection(EA=60000)
+setdata!(m, :section, cs)
+setdata!(group(m, :elements), :ke, truss.ke)
+setdata!(m, :post, truss.post)
+setdata!(node(m, 3), :re, truss.Force(120, 0))
+K, r = assemble_kr(m, 2)
+apply_dirichlet_bcs!(K, r, m)
+setdata!(m, :u, K \ r)
+data(m, :u)
+```
+
+Normal forces
+
+```{julia}
+N = truss.normalforce.(elements(m))
+```
+
+## Girder with parabolic upper chord
+
+Mesh
+
+```{julia}
+l, h1, h2, nn = 40, 2, 7, 11
+ne = nn - 1
+ne2 = ne ÷ 2
+
+x = collect(range(-l / 2, l / 2, nn))
+m = Mesh(1, 2)
+is1 = addnodes!(m, x, zero(x))
+is2 = addnodes!(m, x, h2 .- (h2 - h1) / (l / 2)^2 * x .^ 2)
+addelements!(m, is1, is1 .+ 1, n=ne, group=:chords)
+addelements!(m, is2, is2 .+ 1, n=ne, group=:chords)
+addelements!(m, is1, is2, group=:posts)
+addelements!(m, is2, is1 .+ 1, n=ne2, group=:diagonals)
+addelements!(m, is1 .+ ne2, is2 .+ (ne2 + 1), n=ne2, group=:diagonals)
+setdata!(node(m, is1[1]), :constraint, (true, true))
+setdata!(node(m, is1[end]), :constraint, (false, true))
+setdata!(m, :nodesymbol, constraintsymbol)
+
+mplot(m)
+```
+
+Solve
+
+```{julia}
+setdata!(m, :section, cs)
+setdata!(group(m, :elements), :ke, truss.ke)
+setdata!(m, :post, truss.post)
+setdata!(nodes(m, is1[2:(end-1)]), :re, truss.Force(0, -10))
+K, r = assemble_kr(m, 2)
+apply_dirichlet_bcs!(K, r, m)
+setdata!(m, :u, K \ r)
+```
+
+Deformed shape
+
+```{julia}
+mplot(m, data(m, :u), lineplotvisible=false)
+```
+
+Normal forces
+
+```{julia}
+fig, ax, plt = mplot(m, :N, lineplotfacescolormap=:RdBu)
+Colorbar(fig[1, 2], plt)
+fig
+```
+
+## Lattice mast, second-order theory
+
+Mesh
+
+```{julia}
+# Parameters
+H, P = 25, 500
+h, b, n = 10, 1, 10
+cs = GenericSection(EA=60000)
+
+# Nodes, left and right at each level
+m = Mesh(1, 2)
+for y = range(0, h, n + 1)
+    addnode!(m, 0, y)
+    addnode!(m, b, y)
+end
+
+# Elements, panel by panel from bottom-left node i
+for i = 1:2:2n
+    addelement!(m, i, i + 2, group=:chords)
+    addelement!(m, i + 1, i + 3, group=:chords)
+    addelement!(m, i + 2, i + 3, group=:posts)
+    addelement!(m, i, i + 3, group=:diagonals)
+    addelement!(m, i + 1, i + 2, group=:diagonals)
+end
+
+# Properties
+setdata!(nodes(m, [1, 2]), :constraint, (true, true))
+setdata!(m, :section, cs)
+setdata!(m, :nodesymbol, constraintsymbol)
+setdata!(group(m, :elements), :ke, truss.ke2)
+setdata!(node(m, nnodes(m) - 1), :re, truss.Force(H, -P / 2))
+setdata!(node(m, nnodes(m)), :re, truss.Force(0, -P / 2))
+
+# Plot
+mplot(m)
+```
+
+Solve $(\mathbf{K} + \mathbf{K}_\sigma(\hat{\mathbf{u}}_k)) \hat{\mathbf{u}}_{k+1} = \lambda \mathbf{r}$
+
+```{julia}
+function solve(m; λ=1)
+    K, r = assemble_kr(m, 2)
+    apply_dirichlet_bcs!(K, r, m)
+    return K \ (λ * r)
+end
+
+function picard!(m, n; tol=1e-8, kmax=200)
+    λs = (0:n) / n
+    us = [zeros(2 * nnodes(m))]
+
+    for λ = λs[2:end]
+        k = 0
+        u = us[end]
+        deltau = Inf
+        while deltau > tol && k < kmax
+            setdata!(m, :u, u)
+            unew = solve(m, λ=λ)
+            deltau = maximum(abs, unew - u) / maximum(abs, unew)
+            u = unew
+            k += 1
+        end
+        deltau > tol && @warn "No convergence for λ = $λ"
+        push!(us, u)
+    end
+
+    return λs, us
+end
+
+utop(u) = u[dofindex(nnodes(m) - 1, 1, 2)]
+```
+
+Picard iteration, the first step gives the linear solution
+
+```{julia}
+setdata!(m, :u, zeros(2 * nnodes(m)))
+ulin = utop(solve(m))
+λs, us = picard!(m, 10)
+
+println("Linear:     ", ulin)
+println("Nonlinear:  ", utop(us[end]))
+```
+
+Deformed shape
+
+```{julia}
+mplot(m, us[end], lineplotvisible=false)
+```
+
+Load deformation diagram
+
+```{julia}
+ulins = λs * ulin
+unonlins = utop.(us)
+
+fig = Figure()
+ax = Axis(fig[1, 1], xlabel="Horizontal displacement top", ylabel="λ")
+GLMakie.lines!(ax, ulins, λs, label="Linear")
+GLMakie.lines!(ax, unonlins, λs, label="Second order")
+GLMakie.axislegend(ax, position=:rb)
+fig
+```

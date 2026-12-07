@@ -12,7 +12,8 @@ book:
       chapters:
       - heat-circular-plate.qmd
     - part: "Structural"
-      chapters: 
+      chapters:
+        - truss.qmd
         - plate-dkq-circular.qmd
         - plate-dkq-circular-2.qmd
         - duester-broeker-rank-plate.qmd

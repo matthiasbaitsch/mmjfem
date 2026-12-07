@@ -14,6 +14,8 @@ plane elements, both usable on meshes that mix triangles and quadrilaterals:
   $w$ and the two rotations $\beta_x$, $\beta_y$. An optional Winkler-type
   elastic foundation can be added to model distributed elastic supports.
 
+In addition, **`truss`** provides two-node bar elements for plane and spatial trusses according to linear theory.
+
 The following chapters demonstrate the package on a few example problems.
 Each one builds a mesh, assembles and solves the resulting linear system,
 and — where a closed-form solution is available — compares the finite
@@ -24,6 +26,7 @@ element result against it.
     a heat conduction problem solved on both a triangular and a quadrilateral
     mesh.
 - **Structural**
+  - [Plane trusses](truss.qmd) — a truss of three bars with a hand calculation for comparison and a girder with parabolic upper chord.
   - [Bending of a circular plate](plate-dkq-circular.qmd) — a full circular
     plate, clamped along its outer edge, under uniform load.
   - [Bending of an annular plate](plate-dkq-circular-2.qmd) — a circular
