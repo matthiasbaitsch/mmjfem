@@ -5,10 +5,13 @@ using LinearAlgebra
 
 import FastGaussQuadrature
 
+using Makie: Point2f, MoveTo, LineTo, ClosePath, BezierPath
+
 using MMJMesh
 using MMJMesh.Meshes
 using MMJMesh.Geometries
 using MMJMesh.Mathematics
+using MMJMesh.Plots.Symbols: PSymbol
 
 const PlaneTriangle = Face{2,3}
 const PlaneQuadrangle = Face{2,4}
@@ -38,10 +41,19 @@ export gausslegendre
 include("fem.jl")
 export dofindex, dofindices, assemble_kr, assemble_kmr, apply_dirichlet_bcs!
 
+include("symbols.jl")
+export constraintsymbol
+
+include("sections.jl")
+export Material, Profile, Rectangle, Circle, GenericProfile, AbstractSection, Section, GenericSection
+
 include("heat.jl")
 export heat
 
 include("dkq.jl")
 export plate
+
+include("truss.jl")
+export truss
 
 end

@@ -68,3 +68,14 @@ function apply_dirichlet_bcs!(
         end
     end
 end
+
+
+# Constraint of a node, one entry per dof, e.g. (true, false)
+const BoolTuple = Tuple{Vararg{Bool}}
+
+function apply_dirichlet_bcs!(K::RealMat, r::RealVec, m::Mesh)
+    for n = nodes(m)
+        c = data(n, :constraint)
+        c isa BoolTuple && apply_dirichlet_bcs!(K, r, [index(n)], collect(c))
+    end
+end
