@@ -10,13 +10,13 @@ book:
     - index.qmd
     - part: "Heat"
       chapters:
-      - heat-circular-plate.qmd
+      - heat/heat-circular-plate.qmd
     - part: "Structural"
       chapters:
-        - truss.qmd
-        - plate-dkq-circular.qmd
-        - plate-dkq-circular-2.qmd
-        - duester-broeker-rank-plate.qmd
+        - truss/truss.qmd
+        - plate/plate-dkq-circular.qmd
+        - plate/plate-dkq-circular-2.qmd
+        - plate/duester-broeker-rank-plate.qmd
 
 bibliography: references.bib
 

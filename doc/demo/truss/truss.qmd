@@ -5,7 +5,7 @@ engine: julia
 
 ```{julia}
 #| include: false
-include("setup.jl")
+include("../setup.jl")
 import CairoMakie
 CairoMakie.activate!()
 ```
@@ -105,19 +105,16 @@ cs = GenericSection(EA=60000)
 
 # Nodes, left and right at each level
 m = Mesh(1, 2)
-for y = range(0, h, n + 1)
-    addnode!(m, 0, y)
-    addnode!(m, b, y)
-end
+x = repeat([0, b], n + 1)
+y = repeat(range(0, h, n + 1), inner=2)
+addnodes!(m, x, y)
 
-# Elements, panel by panel from bottom-left node i
-for i = 1:2:2n
-    addelement!(m, i, i + 2, group=:chords)
-    addelement!(m, i + 1, i + 3, group=:chords)
-    addelement!(m, i + 2, i + 3, group=:posts)
-    addelement!(m, i, i + 3, group=:diagonals)
-    addelement!(m, i + 1, i + 2, group=:diagonals)
-end
+# Elements, left nodes odd, right nodes even
+addelements!(m, 1:2:2n, 3:2:2n+1, group=:chords)
+addelements!(m, 2:2:2n, 4:2:2n+2, group=:chords)
+addelements!(m, 3:2:2n+1, 4:2:2n+2, group=:posts)
+addelements!(m, 1:2:2n, 4:2:2n+2, group=:diagonals)
+addelements!(m, 2:2:2n, 3:2:2n+1, group=:diagonals)
 
 # Properties
 setdata!(nodes(m, [1, 2]), :constraint, (true, true))
@@ -161,19 +158,18 @@ function picard!(m, n; tol=1e-8, kmax=200)
 
     return λs, us
 end
-
-utop(u) = u[dofindex(nnodes(m) - 1, 1, 2)]
 ```
 
 Picard iteration, the first step gives the linear solution
 
 ```{julia}
-setdata!(m, :u, zeros(2 * nnodes(m)))
-ulin = utop(solve(m))
+N = 2 * nnodes(m)
+setdata!(m, :u, zeros(N))
+ulin = solve(m)[N - 1]
 λs, us = picard!(m, 10)
 
 println("Linear:     ", ulin)
-println("Nonlinear:  ", utop(us[end]))
+println("Nonlinear:  ", us[end][N - 1])
 ```
 
 Deformed shape
@@ -186,7 +182,7 @@ Load deformation diagram
 
 ```{julia}
 ulins = λs * ulin
-unonlins = utop.(us)
+unonlins = getindex.(us, N - 1)
 
 fig = Figure()
 ax = Axis(fig[1, 1], xlabel="Horizontal displacement top", ylabel="λ")

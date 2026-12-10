@@ -5,13 +5,10 @@ engine: julia
 
 ```{julia}
 #| include: false
-include("setup.jl")
+include("../setup-2.jl")
 ```
 
-A circular disk of radius $r$ and thermal conductivity $\lambda$ is subject
-to a uniform, spatially constant heat source $w$ (per unit area) and held at
-zero temperature on its boundary. This is the stationary heat conduction
-(Poisson) problem
+A circular disk of radius $r$ and thermal conductivity $\lambda$ is subject to a uniform, spatially constant heat source $w$ (per unit area) and held at zero temperature on its boundary. This is the stationary heat conduction (Poisson) problem
 
 $$
 -\lambda \, \Delta \Theta = w \ \text{ in } \Omega,
@@ -19,16 +16,13 @@ $$
 \Theta = 0 \ \text{ on } \partial\Omega,
 $$
 
-which has the closed-form solution
-$\Theta(\rho) = \dfrac{w}{4\lambda}\left(r^2 - \rho^2\right)$, with the
-maximum temperature occurring at the center,
+which has the closed-form solution $\Theta(\rho) = \dfrac{w}{4\lambda}\left(r^2 - \rho^2\right)$, with the maximum temperature occurring at the center,
 
 $$
 \Theta_\text{max} = \frac{w r^2}{4 \lambda}.
 $$
 
-This value is used below as a reference to check the accuracy of the finite
-element solution.
+This value is used below as a reference to check the accuracy of the finite element solution.
 
 Problem parameters
 
@@ -37,31 +31,27 @@ p = (r=2.2, λ=2.19, w=1.96)
 Θ_max = p.w * p.r^2 / (4 * p.λ)
 ```
 
-Helper functions: `solve` meshes a disk of radius `p.r` — either with
-triangles or, if `q` is true, with quadrilaterals — assembles the
-conductivity matrix and load vector, and applies the homogeneous Dirichlet
-boundary condition; `print_error` compares the finite element maximum
-temperature to the exact value $\Theta_\text{max}$.
+Helper functions: `solve` meshes a disk of radius `p.r` — either with triangles or, if `q` is true, with quadrilaterals — assembles the conductivity matrix and load vector, and applies the homogeneous Dirichlet boundary condition; `print_error` compares the finite element maximum temperature to the exact value $\Theta_\text{max}$.
 
 ```{julia}
 #| output: false
-function solve(q, s)
+function solve(h, quad)
 
     m = Mesh("""
         SetFactory("OpenCASCADE");
         Point(1) = {0, 0, 0};
         Disk(1) = {0, 0, 0, $(p.r), $(p.r)};
         Point{1} In Surface{1};
-        $(q ? "Recombine Surface {1};" : "") 
-        MeshSize{:} = $s;
+        $(quad ? "Recombine Surface {1};" : "") 
+        MeshSize{:} = $h;
         Mesh 2;
     """)
 
-    setdata!(group(m, :elements), :ke, heat.ke(p.λ))
-    setdata!(group(m, :elements), :re, heat.re(p.w))
+    setdata!(group(m, :elements), :model, HeatConduction(p.λ, p.w))
+    setdata!(group(m, :boundarynodes), :fixed, true)
 
     K, r = assemble_kr(m)
-    apply_dirichlet_bcs!(K, r, group(m, :boundarynodes))
+    apply_dirichlet_bcs!(K, r, m)
 
     return m, K \ r
 end
@@ -83,16 +73,15 @@ plot_temperature(m, ΘHat) =
 Solution on triangle mesh, using linear (3-node) elements:
 
 ```{julia}
-m, ΘHat = solve(false, 0.1);
+m, ΘHat = solve(0.1, false);
 print_error(ΘHat)
 plot_temperature(m, ΘHat)
 ```
 
-Solution on quad mesh, using bilinear (4-node) elements, which for a
-comparable mesh size are somewhat more accurate:
+Solution on quad mesh, using bilinear (4-node) elements, which for a comparable mesh size are somewhat more accurate:
 
 ```{julia}
-m, ΘHat = solve(true, 0.1);
+m, ΘHat = solve(0.1, true);
 print_error(ΘHat)
 plot_temperature(m, ΘHat)
 ```

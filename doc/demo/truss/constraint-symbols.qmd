@@ -1,0 +1,50 @@
+---
+title: Constraint symbols
+engine: julia
+---
+
+```{julia}
+#| include: false
+include("../setup.jl")
+```
+
+Constraint symbols for different directions of the connected bars (orange)
+
+```{julia}
+using CairoMakie: Figure, Axis, DataAspect, lines!, Point2f
+using MMJMesh.Plots.Symbols: PSymbol, SymbolCollection, addsymbol!, drawsymbols!
+
+t, f = true, false
+e1 = [1, 0]
+e2 = [0, 1]
+style = merge(MMJFem.constraintsymbolstyle, Dict(:color => :lightgray, :strokecolor => :green))
+symbols = Dict(c => PSymbol(s.marker, s.directions, s.angles, style) for (c, s) = MMJFem.constraintsymbols)
+
+fig = Figure()
+ax = Axis(fig[1, 1], aspect=DataAspect())
+sc = SymbolCollection()
+p = [0, 0]
+
+function add(c, ds...)
+    addsymbol!(sc, symbols[c], p, collect(ds))
+    foreach(d -> lines!(ax, [Point2f(p), Point2f(p + 0.3 * d)], color=:orange), ds)
+    p[1] += 1
+    (p[1] + 1) % 5 == 0 && (p[1] = 0; p[2] += 1)
+end
+
+add((t, t, f), -e1, e2)
+add((f, t, f), -e1, -e1 + e2)
+add((t, f, f), e1, e1 - e2)
+add((t, f, f), -e1, -e1 - e2)
+add((t, t, f), -e1, e1, -e2)
+add((t, t, f), -e1, e2, -e2)
+add((f, t, t), e2)
+add((t, f, t), e1)
+add((t, t, t), e1, e1 + e2)
+add((t, t, t), -e2, -e1 - e2)
+add((t, t, t), -e1)
+add((t, t, t), -e2)
+
+drawsymbols!(ax, sc)
+fig
+```
