@@ -23,16 +23,16 @@ abstract type Profile end
 # Rectangular profile
 # -------------------------------------------------------------------------------------------------
 
-struct Rectangle <: Profile
+struct RectangularProfile <: Profile
     b::Float64
     h::Float64
 end
 
-A(p::Rectangle) = p.b * p.h
-Iy(p::Rectangle) = p.b * p.h^3 / 12
-Iz(p::Rectangle) = p.h * p.b^3 / 12
+A(p::RectangularProfile) = p.b * p.h
+Iy(p::RectangularProfile) = p.b * p.h^3 / 12
+Iz(p::RectangularProfile) = p.h * p.b^3 / 12
 
-function It(p::Rectangle)
+function It(p::RectangularProfile)
     a, c = max(p.b, p.h), min(p.b, p.h)
     return a * c^3 * (1 / 3 - 0.21 * c / a * (1 - (c / a)^4 / 12))
 end
@@ -42,14 +42,14 @@ end
 # Circular profile
 # -------------------------------------------------------------------------------------------------
 
-struct Circle <: Profile
+struct CircularProfile <: Profile
     d::Float64
 end
 
-A(p::Circle) = π * p.d^2 / 4
-Iy(p::Circle) = π * p.d^4 / 64
-Iz(p::Circle) = Iy(p)
-It(p::Circle) = π * p.d^4 / 32
+A(p::CircularProfile) = π * p.d^2 / 4
+Iy(p::CircularProfile) = π * p.d^4 / 64
+Iz(p::CircularProfile) = Iy(p)
+It(p::CircularProfile) = π * p.d^4 / 32
 
 struct GenericProfile <: Profile
     A::Float64
@@ -81,6 +81,11 @@ EA(s::Section) = s.material.E * A(s.profile)
 EIy(s::Section) = s.material.E * Iy(s.profile)
 EIz(s::Section) = s.material.E * Iz(s.profile)
 GIt(s::Section) = G(s.material) * It(s.profile)
+
+
+# -------------------------------------------------------------------------------------------------
+# Generic section
+# -------------------------------------------------------------------------------------------------
 
 struct GenericSection <: AbstractSection
     EA::Float64

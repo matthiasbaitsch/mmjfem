@@ -48,7 +48,7 @@ include("symbols.jl")
 export constraintsymbol
 
 include("sections.jl")
-export Material, Profile, Rectangle, Circle, GenericProfile, AbstractSection, Section, GenericSection
+export Material, Profile, RectangularProfile, CircularProfile, GenericProfile, AbstractSection, Section, GenericSection
 
 include("heat.jl")
 export HeatConduction, HeatTransfer, HeatFlux
