@@ -58,6 +58,9 @@ end
 
 const constraintsymbols = _makeconstraintsymbols()
 
+# Fixed dofs of a node, one entry per dof, e.g. (true, false)
+const BoolTuple = Tuple{Vararg{Bool}}
+
 # Constraints of trusses (u, v) are drawn like hinged nodes of frames
 _uvφ(c::NTuple{2,Bool}) = (c..., false)
 _uvφ(c::BoolTuple) = c
@@ -65,11 +68,11 @@ _uvφ(c::BoolTuple) = c
 """
     constraintsymbol(n)
 
-Node symbol provider for `mplot`, the symbol of the constraint `data(n, :constraint)`
+Node symbol provider for `mplot`, the symbol of the fixed dofs `data(n, :fixed)`
 or `nothing`. Register with `setdata!(m, :nodesymbol, constraintsymbol)`.
 """
 function constraintsymbol(n)
-    c = data(n, :constraint)
+    c = data(n, :fixed)
     c isa BoolTuple || return nothing
     return get(constraintsymbols, _uvφ(c), nothing)
 end

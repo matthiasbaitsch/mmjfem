@@ -1,20 +1,10 @@
 ## Simple finite element computations in Julia
 
-MMJFem is a compact, educational finite element package. It relies on
-[MMJMesh](https://github.com/matthiasbaitsch/MMJMesh.jl) for mesh generation
-(via [Gmsh](https://gmsh.info)) and geometry, and on
-[Makie](https://makie.org) for visualization. It provides two families of
-plane elements, both usable on meshes that mix triangles and quadrilaterals:
+MMJFem is a compact, educational finite element package. It relies on [MMJMesh](https://github.com/matthiasbaitsch/MMJMesh.jl) for mesh generation (via [Gmsh](https://gmsh.info)) and geometry, and on [Makie](https://makie.org) for visualization. A problem is described by attaching the terms of the weak form to mesh entities, the left-hand side with `setdata!(..., :lhs, ...)` and the right-hand side with `setdata!(..., :rhs, ...)`; homogeneous Dirichlet boundary conditions are set with `setdata!(..., :fixed, ...)`. The package provides the following:
 
-- **`heat`** — linear (triangle) and bilinear (quadrilateral) elements for
-  stationary heat conduction, i.e. the Poisson equation, with one degree of
-  freedom (temperature) per node.
-- **`plate.dkq`** — the Discrete Kirchhoff Quadrilateral (DKQ) element for
-  thin-plate bending, with three degrees of freedom per node: the deflection
-  $w$ and the two rotations $\beta_x$, $\beta_y$. An optional Winkler-type
-  elastic foundation can be added to model distributed elastic supports.
-
-In addition, **`truss`** provides two-node bar elements for plane and spatial trusses according to linear and second-order theory.
+- **`HeatConduction`, `HeatTransfer`, `HeatFlux`** — stationary heat conduction, i.e. the Poisson equation, with linear (triangle) and bilinear (quadrilateral) elements and one degree of freedom (temperature) per node, plus heat transfer and prescribed heat flux on boundary edges.
+- **`KirchhoffPlate`** — the Discrete Kirchhoff Quadrilateral (DKQ) element for thin-plate bending, with three degrees of freedom per node: the deflection $w$ and the two rotations $\beta_x$, $\beta_y$. An optional Winkler-type elastic foundation can be added to model distributed elastic supports.
+- **`Truss`, `Force`, `Spring`** — two-node truss elements according to linear and second-order theory, nodal forces and springs.
 
 The following chapters demonstrate the package on a few example problems.
 Each one builds a mesh, assembles and solves the resulting linear system,

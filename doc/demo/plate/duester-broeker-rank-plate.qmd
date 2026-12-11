@@ -105,13 +105,18 @@ only. All three degrees of freedom are fixed on the core wall boundary
 `ΓD`:
 
 ```{julia}
-setdata!(group(m, :S), :ke, plate.dkq.ke(p.h, p.E, p.ν, p.cw))
-setdata!(group(m, :P), :ke, plate.dkq.ke(p.h, p.E, p.ν))
-setdata!(group(m, :elements), :re, plate.dkq.re(p.p))
+plateS = KirchhoffPlate(p.h, p.E, p.ν, p.p, p.cw)
+plateP = KirchhoffPlate(p.h, p.E, p.ν, p.p)
+setdata!(group(m, :S), :lhs, plateS)
+setdata!(group(m, :S), :rhs, plateS)
+setdata!(group(m, :P), :lhs, plateP)
+setdata!(group(m, :P), :rhs, plateP)
+setdata!(group(m, :ΓD0), :fixed, (true, true, true))
 @time K, r = assemble_kr(m, 3)
-apply_dirichlet_bcs!(K, r, nodeindices(group(m, :ΓD)), [true, true, true])
+apply_dirichlet_bcs!(K, r, m)
 wHat = K \ r;
-setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat, scaling_factor=1e-3))
+setdata!(m, :u, wHat)
+setdata!(m, :post, post)
 ```
 
 Deflection, in mm, shown as a filled contour and as a warped 3D surface.
@@ -127,8 +132,8 @@ mplot(m, 1000 * wHat[1:3:end]) |> mconf(title="Verschiebung in mm")
 ```{julia}
 f = Figure()
 ax = Axis3(f[1, 1], aspect=:data, title="Verschiebung in mm")
-p = mplot!(m, 1000 * wHat[1:3:end], nodewarp=-2000 * wHat[1:3:end])
-Colorbar(f[1, 2], p)
+plt = mplot!(m, 1000 * wHat[1:3:end], nodewarp=-2000 * wHat[1:3:end])
+Colorbar(f[1, 2], plt)
 hidedecorations!(ax)
 f
 ```
@@ -140,14 +145,14 @@ columns, a consequence of modeling them as stiff point-like supports:
 ```{julia}
 update_theme!(faceplotnpoints=1, faceplotmesh=0, facecolor=3, edgesvisible=false, colormap=:RdBu)
 
-mplot(m, :Mx, colorrange=(-15, 15)) |> mconf()
+mplot(m, :Mx, colorrange=(-15e3, 15e3)) |> mconf()
 ```
 
 ```{julia}
 f = Figure()
 ax = Axis3(f[1, 1], aspect=:data)
-p = mplot!(m, :Mx, faceplotzscale=0.05, colorrange=(-15, 15), edgesvisible=true)
-Colorbar(f[1, 2], p)
+plt = mplot!(m, :Mx, faceplotzscale=5e-5, colorrange=(-15e3, 15e3), edgesvisible=true)
+Colorbar(f[1, 2], plt)
 hidedecorations!(ax)
 f
 ```
@@ -155,13 +160,13 @@ f
 Bending moment $M_y$:
 
 ```{julia}
-mplot(m, :My, colorrange=(-100, 100)) |> mconf()
+mplot(m, :My, colorrange=(-100e3, 100e3)) |> mconf()
 ```
 
 Twisting moment $M_{xy}$:
 
 ```{julia}
-mplot(m, :Mxy, colorrange=(-20, 20)) |> mconf()
+mplot(m, :Mxy, colorrange=(-20e3, 20e3)) |> mconf()
 ```
 
 All three moment fields side by side:

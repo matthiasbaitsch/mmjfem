@@ -2,6 +2,8 @@ module MMJFem
 
 using SparseArrays
 using LinearAlgebra
+using StaticArrays: SMatrix
+using CircularArrays: CircularArray
 
 import FastGaussQuadrature
 
@@ -39,7 +41,8 @@ export ∇N3, N4, ∇N4
 export gausslegendre
 
 include("fem.jl")
-export dofindex, dofindices, assemble_kr, assemble_kmr, apply_dirichlet_bcs!
+export ke, re, me, post
+export assemble_kr, assemble_kmr, apply_dirichlet_bcs!, solve
 
 include("symbols.jl")
 export constraintsymbol
@@ -48,12 +51,15 @@ include("sections.jl")
 export Material, Profile, Rectangle, Circle, GenericProfile, AbstractSection, Section, GenericSection
 
 include("heat.jl")
-export heat
+export HeatConduction, HeatTransfer, HeatFlux
 
 include("dkq.jl")
-export plate
+export KirchhoffPlate
+
+include("structural.jl")
+export Force, Spring
 
 include("truss.jl")
-export truss
+export Truss
 
 end

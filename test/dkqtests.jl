@@ -26,10 +26,12 @@
     w_max = p.p * p.r^4 / (64 * p.E * p.h^3 / (12(1 - p.ν^2)))
     relative_error(wHat) = 100 * abs(maximum(wHat[1:3:end]) - w_max) / w_max
 
-    setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν))
-    setdata!(group(m, :elements), :re, plate.dkq.re(p.p))
+    plate = KirchhoffPlate(p.h, p.E, p.ν, p.p)
+    setdata!(group(m, :elements), :lhs, plate)
+    setdata!(group(m, :elements), :rhs, plate)
+    setdata!(group(m, :boundarynodes), :fixed, (true, true, true))
     K, r = assemble_kr(m, 3)
-    apply_dirichlet_bcs!(K, r, group(m, :boundarynodes), [true, true, true])
+    apply_dirichlet_bcs!(K, r, m)
     wHat = K \ r
 
     @test relative_error(wHat) < 0.051
@@ -39,7 +41,9 @@
     # Verify result for winkler plate without additional support
     # -------------------------------------------------------------------------------------------------
 
-    setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν, p.cw))
+    plate = KirchhoffPlate(p.h, p.E, p.ν, p.p, p.cw)
+    setdata!(group(m, :elements), :lhs, plate)
+    setdata!(group(m, :elements), :rhs, plate)
     K, r = assemble_kr(m, 3)
     wHat = K \ r
 

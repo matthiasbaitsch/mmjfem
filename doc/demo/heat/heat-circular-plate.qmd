@@ -5,7 +5,7 @@ engine: julia
 
 ```{julia}
 #| include: false
-include("../setup-2.jl")
+include("../setup.jl")
 ```
 
 A circular disk of radius $r$ and thermal conductivity $\lambda$ is subject to a uniform, spatially constant heat source $w$ (per unit area) and held at zero temperature on its boundary. This is the stationary heat conduction (Poisson) problem
@@ -31,11 +31,11 @@ p = (r=2.2, λ=2.19, w=1.96)
 Θ_max = p.w * p.r^2 / (4 * p.λ)
 ```
 
-Helper functions: `solve` meshes a disk of radius `p.r` — either with triangles or, if `q` is true, with quadrilaterals — assembles the conductivity matrix and load vector, and applies the homogeneous Dirichlet boundary condition; `print_error` compares the finite element maximum temperature to the exact value $\Theta_\text{max}$.
+Helper functions: `solve_disk` meshes a disk of radius `p.r` — either with triangles or, if `quad` is true, with quadrilaterals — assembles the conductivity matrix and load vector, and applies the homogeneous Dirichlet boundary condition; `print_error` compares the finite element maximum temperature to the exact value $\Theta_\text{max}$.
 
 ```{julia}
 #| output: false
-function solve(h, quad)
+function solve_disk(h, quad)
 
     m = Mesh("""
         SetFactory("OpenCASCADE");
@@ -47,7 +47,9 @@ function solve(h, quad)
         Mesh 2;
     """)
 
-    setdata!(group(m, :elements), :model, HeatConduction(p.λ, p.w))
+    hc = HeatConduction(p.λ, p.w)
+    setdata!(group(m, :elements), :lhs, hc)
+    setdata!(group(m, :elements), :rhs, hc)
     setdata!(group(m, :boundarynodes), :fixed, true)
 
     K, r = assemble_kr(m)
@@ -73,7 +75,7 @@ plot_temperature(m, ΘHat) =
 Solution on triangle mesh, using linear (3-node) elements:
 
 ```{julia}
-m, ΘHat = solve(0.1, false);
+m, ΘHat = solve_disk(0.1, false);
 print_error(ΘHat)
 plot_temperature(m, ΘHat)
 ```
@@ -81,7 +83,7 @@ plot_temperature(m, ΘHat)
 Solution on quad mesh, using bilinear (4-node) elements, which for a comparable mesh size are somewhat more accurate:
 
 ```{julia}
-m, ΘHat = solve(0.1, true);
+m, ΘHat = solve_disk(0.1, true);
 print_error(ΘHat)
 plot_temperature(m, ΘHat)
 ```

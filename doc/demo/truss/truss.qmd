@@ -16,8 +16,8 @@ Hand calculation: $\mathbf{u}_3 = (0.027, 0.0045)$, $N = 120, 90, -150$.
 
 ```{julia}
 m = Mesh([0.0 4.0 0.0; 0.0 0.0 3.0], [[1, 2], [1, 3], [3, 2]], 1)
-setdata!(node(m, 1), :constraint, (true, true))
-setdata!(node(m, 2), :constraint, (false, true))
+setdata!(node(m, 1), :fixed, (true, true))
+setdata!(node(m, 2), :fixed, (false, true))
 setdata!(m, :nodesymbol, constraintsymbol)
 mplot(m)
 ```
@@ -26,10 +26,9 @@ Solve
 
 ```{julia}
 cs = GenericSection(EA=60000)
-setdata!(m, :section, cs)
-setdata!(group(m, :elements), :ke, truss.ke)
-setdata!(m, :post, truss.post)
-setdata!(node(m, 3), :re, truss.Force(120, 0))
+setdata!(group(m, :elements), :lhs, Truss(cs))
+setdata!(node(m, 3), :rhs, Force(120, 0))
+setdata!(m, :post, post)
 K, r = assemble_kr(m, 2)
 apply_dirichlet_bcs!(K, r, m)
 setdata!(m, :u, K \ r)
@@ -39,7 +38,7 @@ data(m, :u)
 Normal forces
 
 ```{julia}
-N = truss.normalforce.(elements(m))
+N = post.(elements(m), :N)
 ```
 
 ## Girder with parabolic upper chord
@@ -60,8 +59,8 @@ addelements!(m, is2, is2 .+ 1, n=ne, group=:chords)
 addelements!(m, is1, is2, group=:posts)
 addelements!(m, is2, is1 .+ 1, n=ne2, group=:diagonals)
 addelements!(m, is1 .+ ne2, is2 .+ (ne2 + 1), n=ne2, group=:diagonals)
-setdata!(node(m, is1[1]), :constraint, (true, true))
-setdata!(node(m, is1[end]), :constraint, (false, true))
+setdata!(node(m, is1[1]), :fixed, (true, true))
+setdata!(node(m, is1[end]), :fixed, (false, true))
 setdata!(m, :nodesymbol, constraintsymbol)
 
 mplot(m)
@@ -70,10 +69,9 @@ mplot(m)
 Solve
 
 ```{julia}
-setdata!(m, :section, cs)
-setdata!(group(m, :elements), :ke, truss.ke)
-setdata!(m, :post, truss.post)
-setdata!(nodes(m, is1[2:(end-1)]), :re, truss.Force(0, -10))
+setdata!(group(m, :elements), :lhs, Truss(cs))
+setdata!(nodes(m, is1[2:(end-1)]), :rhs, Force(0, -10))
+setdata!(m, :post, post)
 K, r = assemble_kr(m, 2)
 apply_dirichlet_bcs!(K, r, m)
 setdata!(m, :u, K \ r)
@@ -110,19 +108,19 @@ y = repeat(range(0, h, n + 1), inner=2)
 addnodes!(m, x, y)
 
 # Elements, left nodes odd, right nodes even
-addelements!(m, 1:2:2n, 3:2:2n+1, group=:chords)
-addelements!(m, 2:2:2n, 4:2:2n+2, group=:chords)
-addelements!(m, 3:2:2n+1, 4:2:2n+2, group=:posts)
-addelements!(m, 1:2:2n, 4:2:2n+2, group=:diagonals)
-addelements!(m, 2:2:2n, 3:2:2n+1, group=:diagonals)
+addelements!(m, 1:2:2n, 3:2:(2n+1))
+addelements!(m, 2:2:2n, 4:2:(2n+2))
+addelements!(m, 3:2:(2n+1), 4:2:(2n+2))
+addelements!(m, 1:2:2n, 4:2:(2n+2))
+addelements!(m, 2:2:2n, 3:2:(2n+1))
 
 # Properties
-setdata!(nodes(m, [1, 2]), :constraint, (true, true))
-setdata!(m, :section, cs)
+setdata!(nodes(m, [1, 2]), :fixed, (true, true))
+
 setdata!(m, :nodesymbol, constraintsymbol)
-setdata!(group(m, :elements), :ke, truss.ke2)
-setdata!(node(m, nnodes(m) - 1), :re, truss.Force(H, -P / 2))
-setdata!(node(m, nnodes(m)), :re, truss.Force(0, -P / 2))
+setdata!(group(m, :elements), :lhs, Truss(cs, :second_order))
+setdata!(node(m, nnodes(m) - 1), :rhs, Force(H, -P / 2))
+setdata!(node(m, nnodes(m)), :rhs, Force(0, -P / 2))
 
 # Plot
 mplot(m)
@@ -131,13 +129,7 @@ mplot(m)
 Solve $(\mathbf{K} + \mathbf{K}_\sigma(\hat{\mathbf{u}}_k)) \hat{\mathbf{u}}_{k+1} = \lambda \mathbf{r}$
 
 ```{julia}
-function solve(m; λ=1)
-    K, r = assemble_kr(m, 2)
-    apply_dirichlet_bcs!(K, r, m)
-    return K \ (λ * r)
-end
-
-function picard!(m, n; tol=1e-8, kmax=200)
+function picard!(m, n; tol=1e-8, maxiter=200)
     λs = (0:n) / n
     us = [zeros(2 * nnodes(m))]
 
@@ -145,9 +137,11 @@ function picard!(m, n; tol=1e-8, kmax=200)
         k = 0
         u = us[end]
         deltau = Inf
-        while deltau > tol && k < kmax
+        while deltau > tol && k < maxiter
             setdata!(m, :u, u)
-            unew = solve(m, λ=λ)
+            K, r = assemble_kr(m, 2)
+            apply_dirichlet_bcs!(K, r, m)
+            unew = K \ (λ * r)
             deltau = maximum(abs, unew - u) / maximum(abs, unew)
             u = unew
             k += 1
@@ -164,12 +158,11 @@ Picard iteration, the first step gives the linear solution
 
 ```{julia}
 N = 2 * nnodes(m)
-setdata!(m, :u, zeros(N))
-ulin = solve(m)[N - 1]
+ulin = solve(m)[N-1]
 λs, us = picard!(m, 10)
 
 println("Linear:     ", ulin)
-println("Nonlinear:  ", us[end][N - 1])
+println("Nonlinear:  ", us[end][N-1])
 ```
 
 Deformed shape

@@ -1,46 +1,65 @@
-module truss
+# -------------------------------------------------------------------------------------------------
+# Truss struct
+# -------------------------------------------------------------------------------------------------
 
-using LinearAlgebra
-
-using MMJFem
-using MMJFem: EA, section
-using MMJMesh
-using MMJMesh.Meshes
-
-
-d0(e::Edge) = (coordinates(e, 2) - coordinates(e, 1)) / length(e)
-t0(e::Edge) = [-d0(e); d0(e)]
-ue(e::Edge) = data(e, :u)
-normalforce(e::Edge) = EA(section(e)) / length(e) * t0(e) ⋅ ue(e)
-
-function ke(e::Edge)
-    t = t0(e)
-    return EA(section(e)) / length(e) * t * t'
+struct Truss
+    section::AbstractSection
+    theory::Symbol # :linear, :second_order
+    Truss(s, t=:linear) = new(s, t)
 end
 
-function ks(e::Edge)
+# -------------------------------------------------------------------------------------------------
+# Helper functions
+# -------------------------------------------------------------------------------------------------
+
+# Unit vector in direction of truss
+d0(e::Edge) = (coordinates(e, 2) - coordinates(e, 1)) / length(e)
+
+# Transformation vector
+t0(e::Edge) = [-d0(e); d0(e)]
+
+# Displacement vector
+ue(e::Edge) = data(e, :u)
+
+# Normal force, 0 if no displacement set
+function normalforce(e::Edge, p::Truss)
+    if hasdata(e, :u)
+        return EA(p.section) / length(e) * t0(e) ⋅ ue(e)
+    else
+        return 0
+    end
+end
+
+# -------------------------------------------------------------------------------------------------
+# Stiffness
+# -------------------------------------------------------------------------------------------------
+
+function ke_linear(e::Edge, p::Truss)
+    t = t0(e)
+    return EA(p.section) / length(e) * t * t'
+end
+
+function ke_sigma(e::Edge, p::Truss)
     d = d0(e)
     G = I - d * d'
-    return normalforce(e) / length(e) * [G -G; -G G]
+    return normalforce(e, p) / length(e) * [G -G; -G G]
 end
 
-"Element stiffness matrix of second-order theory"
-ke2(e::Edge) = ke(e) + ks(e)
+function ke_second_order(e::Edge, p::Truss)
+    return ke_linear(e, p) + ke_sigma(e, p)
+end
 
-function post(e::Edge, name::Symbol)
-    name == :N && return normalforce(e)
+function ke(e::Edge, p::Truss)
+    if p.theory == :linear
+        return ke_linear(e, p)
+    elseif p.theory == :second_order
+        return ke_second_order(e, p)
+    end
+    error("Unknown theory: $(p.theory)")
+end
+
+function post(e::Edge, p::Truss, name::Symbol)
+    name == :N && return normalforce(e, p)
     error("Unknown result $name")
 end
 
-"""
-    Force(components...)
-
-Nodal force, serves as `:re` function of a node, e.g. `setdata!(n, :re, Force(0, -10))`.
-"""
-struct Force
-    components::Vector{Float64}
-    Force(components::Real...) = new(collect(components))
-end
-
-(f::Force)(::Node) = f.components
-end

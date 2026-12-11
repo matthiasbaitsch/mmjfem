@@ -18,6 +18,11 @@ G(m::Material) = m.E / (2 * (1 + m.ν))
 
 abstract type Profile end
 
+
+# -------------------------------------------------------------------------------------------------
+# Rectangular profile
+# -------------------------------------------------------------------------------------------------
+
 struct Rectangle <: Profile
     b::Float64
     h::Float64
@@ -31,6 +36,11 @@ function It(p::Rectangle)
     a, c = max(p.b, p.h), min(p.b, p.h)
     return a * c^3 * (1 / 3 - 0.21 * c / a * (1 - (c / a)^4 / 12))
 end
+
+
+# -------------------------------------------------------------------------------------------------
+# Circular profile
+# -------------------------------------------------------------------------------------------------
 
 struct Circle <: Profile
     d::Float64
@@ -85,9 +95,3 @@ EA(s::GenericSection) = s.EA
 EIy(s::GenericSection) = s.EIy
 EIz(s::GenericSection) = s.EIz
 GIt(s::GenericSection) = s.GIt
-
-function section(e::MeshEntity)
-    s = data(e, :section)
-    isnothing(s) && error("No :section for $e")
-    return s
-end

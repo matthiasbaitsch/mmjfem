@@ -74,8 +74,9 @@ GC.gc()
 ##
 
 # DKQ
-setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν))
-setdata!(group(m, :elements), :re, plate.dkq.re(p.p))
+plate = KirchhoffPlate(p.h, p.E, p.ν, p.p)
+setdata!(group(m, :elements), :lhs, plate)
+setdata!(group(m, :elements), :rhs, plate)
 @time K, r = assemble_kr(m, 3);
 K = nothing;
 r = nothing;

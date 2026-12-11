@@ -25,46 +25,21 @@ m = Mesh("""
 mplot(m) |> mconf()
 ```
 
-## Helpers
+## Solve
+
+Each subdomain gets its own `HeatConduction`.
 
 ```{julia}
-#| output: false
-function ABTB(e)
-    A = area(e)
-    B = ∇N3(e)
-    return A * B' * B
-end
-```
-
-## Option 1: Use functions
-
-```{julia}
-heat_ke(λ) = e -> λ * ABTB(e)
-heat_re(ws) = e -> ws * area(e) / 3 * ones(3)
-
-setdata!(group(m, :S1), :ke, heat_ke(1))
-setdata!(group(m, :S2), :ke, heat_ke(20))
-setdata!(group(m, :elements), :re, heat_re(250))
+hc1 = HeatConduction(1, 250)
+hc2 = HeatConduction(20, 250)
+setdata!(group(m, :S1), :lhs, hc1)
+setdata!(group(m, :S1), :rhs, hc1)
+setdata!(group(m, :S2), :lhs, hc2)
+setdata!(group(m, :S2), :rhs, hc2)
+setdata!(group(m, :ΓD0), :fixed, true)
 
 K, r = assemble_kr(m)
-apply_dirichlet_bcs!(K, r, nodeindices(group(m, :ΓD)));
-mplot(m, K \ r) |> mconf()
-```
-
-## Option 2: Use data
-
-```{julia}
-heat_ke(e) = data(e, :λ) * ABTB(e)
-heat_re(e) = data(e, :w) * area(e) / 3 * ones(3)
-
-setdata!(group(m, :S1), :λ, 1)
-setdata!(group(m, :S2), :λ, 20)
-setdata!(group(m, :elements), :w, 250)
-setdata!(group(m, :elements), :ke, heat_ke)
-setdata!(group(m, :elements), :re, heat_re)
-
-K, r = assemble_kr(m)
-apply_dirichlet_bcs!(K, r, nodeindices(group(m, :ΓD)))
+apply_dirichlet_bcs!(K, r, m)
 mplot(m, K \ r) |> mconf()
 ```
 

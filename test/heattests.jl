@@ -6,7 +6,7 @@
     # Verify result for circular plate
     # -------------------------------------------------------------------------------------------------
 
-    function solve(q, s)
+    function solve_disk(q, s)
         m = Mesh("""
             SetFactory("OpenCASCADE");
             Point(1) = {0, 0, 0};
@@ -16,10 +16,12 @@
             MeshSize{:} = $s;
             Mesh 2;
         """)
-        setdata!(group(m, :elements), :ke, heat.ke(p.λ))
-        setdata!(group(m, :elements), :re, heat.re(p.w))
+        hc = HeatConduction(p.λ, p.w)
+        setdata!(group(m, :elements), :lhs, hc)
+        setdata!(group(m, :elements), :rhs, hc)
+        setdata!(group(m, :boundarynodes), :fixed, true)
         K, r = assemble_kr(m)
-        apply_dirichlet_bcs!(K, r, group(m, :boundarynodes))
+        apply_dirichlet_bcs!(K, r, m)
         return K \ r
     end
 
@@ -27,6 +29,6 @@
     Θ_max = p.w * p.r^2 / (4 * p.λ)
     relative_error(ΘHat) = 100 * abs(maximum(ΘHat) - Θ_max) / Θ_max
 
-    @test relative_error(solve(false, 0.1)) < 0.04
-    @test relative_error(solve(true, 0.1)) < 0.02
+    @test relative_error(solve_disk(false, 0.1)) < 0.04
+    @test relative_error(solve_disk(true, 0.1)) < 0.02
 end

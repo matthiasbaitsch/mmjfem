@@ -69,12 +69,15 @@ $w$ and rotations $\beta_x, \beta_y$ — hence `assemble_kr(m, 3)`. All three
 are set to zero on the boundary nodes to enforce the clamped support.
 
 ```{julia}
-setdata!(group(m, :elements), :ke, plate.dkq.ke(p.h, p.E, p.ν))
-setdata!(group(m, :elements), :re, plate.dkq.re(p.p))
+plate = KirchhoffPlate(p.h, p.E, p.ν, p.p)
+setdata!(group(m, :elements), :lhs, plate)
+setdata!(group(m, :elements), :rhs, plate)
+setdata!(group(m, :boundarynodes), :fixed, (true, true, true))
 K, r = assemble_kr(m, 3)
-apply_dirichlet_bcs!(K, r, group(m, :boundarynodes), [true, true, true])
+apply_dirichlet_bcs!(K, r, m)
 wHat = K \ r;
-setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))
+setdata!(m, :u, wHat)
+setdata!(m, :post, post)
 print_error(wHat)
 ```
 
@@ -92,7 +95,6 @@ Bending moments $M_x$, $M_y$ and twisting moment $M_{xy}$, recovered from
 the element curvatures in the post-processing step:
 
 ```{julia}
-setdata!(m, :post, plate.dkq.post(p.h, p.E, p.ν, wHat))
 # mplot(m, :Mxy, faceplotnpoints=4) |> mconf()
 
 function plotsol2(result, target, title)
