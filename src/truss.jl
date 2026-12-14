@@ -8,6 +8,7 @@ struct Truss
     Truss(s, t=:linear) = new(s, t)
 end
 
+
 # -------------------------------------------------------------------------------------------------
 # Helper functions
 # -------------------------------------------------------------------------------------------------
@@ -30,24 +31,10 @@ function normalforce(e::Edge, p::Truss)
     end
 end
 
+
 # -------------------------------------------------------------------------------------------------
 # Stiffness
 # -------------------------------------------------------------------------------------------------
-
-function ke_linear(e::Edge, p::Truss)
-    t = t0(e)
-    return EA(p.section) / length(e) * t * t'
-end
-
-function ke_sigma(e::Edge, p::Truss)
-    d = d0(e)
-    G = I - d * d'
-    return normalforce(e, p) / length(e) * [G -G; -G G]
-end
-
-function ke_second_order(e::Edge, p::Truss)
-    return ke_linear(e, p) + ke_sigma(e, p)
-end
 
 function ke(e::Edge, p::Truss)
     if p.theory == :linear
@@ -63,3 +50,17 @@ function post(e::Edge, p::Truss, name::Symbol)
     error("Unknown result $name")
 end
 
+function ke_linear(e::Edge, p::Truss)
+    t = t0(e)
+    return EA(p.section) / length(e) * t * t'
+end
+
+function ke_sigma(e::Edge, p::Truss)
+    d = d0(e)
+    G = I - d * d'
+    return normalforce(e, p) / length(e) * [G -G; -G G]
+end
+
+function ke_second_order(e::Edge, p::Truss)
+    return ke_linear(e, p) + ke_sigma(e, p)
+end
